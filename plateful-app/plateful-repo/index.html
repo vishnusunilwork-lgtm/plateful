@@ -291,6 +291,11 @@ textarea.input{min-height:110px;padding:14px;font:500 .8rem/1.4 ui-monospace,Men
 .av-big{position:relative;width:72px;height:72px;border-radius:24px;background:var(--grad);color:#fff;display:grid;place-items:center;font:600 1.6rem "Sora",sans-serif;border:0;padding:0;flex:none}
 .av-cam{position:absolute;right:-4px;bottom:-4px;width:28px;height:28px;border-radius:10px;background:var(--glass-hi);color:var(--ink);display:grid;place-items:center;border:1px solid var(--hair);box-shadow:var(--shadow)}
 .ver{appearance:none;border:1px solid var(--hair);background:var(--glass-hi);color:var(--muted);font:700 .7rem "Manrope",sans-serif;padding:3px 8px;border-radius:99px;margin-left:6px;vertical-align:middle;cursor:pointer}
+.dna-wrap{position:relative;margin:4px -6px 0;border-radius:22px;background:radial-gradient(120% 90% at 50% 50%,rgba(99,102,241,.10),transparent 70%)}
+.dna-canvas{display:block;width:100%;height:210px}
+.dna-legend{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 10px;margin:12px 0 4px;font-size:.74rem;font-weight:700;color:var(--muted)}
+.dna-legend span{display:inline-flex;align-items:center;gap:6px}
+.dna-legend i{width:10px;height:10px;border-radius:50%}
 .foot{text-align:center;color:var(--faint);font-size:.76rem;margin-top:22px}
 body.nonum .num{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -329,8 +334,9 @@ body.nonum .num{display:none!important}
 (function(){
 "use strict";
 const APP_VERSION='__APP_VERSION__';
-const RELEASE='1.5';
+const RELEASE='1.6';
 const CHANGELOG=[
+  ['1.6','Built-in food scanner that learns your meals. Animated DNA.'],
   ['1.5','Your data is now protected from being erased. Version label added.'],
   ['1.4','AI photo check, profile photo, clear not-a-doctor notices.'],
   ['1.3','Add food with a photo.'],
@@ -707,6 +713,7 @@ const RENDER={today:renderToday,meals:renderMeals,log:renderLog,progress:renderP
 function show(v){
   if(!SCREENS.includes(v))v='today';
   current=v;
+  if(v!=='me'&&dnaAnim){dnaAnim.stop();dnaAnim=null}
   $$('.screen').forEach(s=>s.classList.toggle('on',s.id==='s-'+v));
   drawNav();
   const c=C();document.body.classList.toggle('nonum',!!(c&&c.ed));
@@ -847,11 +854,37 @@ let logDayUI=dkey(new Date());
 function addEntry(day,f,q=1){logs[day]=logs[day]||[];const e={n:f.n,kcal:f.kcal,p:f.p,c:f.c,f:f.f,fib:f.fib||0,q};if(f.photo)e.photo=f.photo;logs[day].push(e);store.set('pf_logs',logs)}
 /* ---------- Photos (stored on this device) ---------- */
 const PDB={db:null,
-  open(){return this.db?Promise.resolve(this.db):new Promise((res,rej)=>{const r=indexedDB.open('simplemeal',1);r.onupgradeneeded=()=>r.result.createObjectStore('photos');r.onsuccess=()=>{this.db=r.result;res(this.db)};r.onerror=()=>rej(r.error)})},
+  open(){return this.db?Promise.resolve(this.db):new Promise((res,rej)=>{const r=indexedDB.open('simplemeal',2);r.onupgradeneeded=()=>{const db=r.result;if(!db.objectStoreNames.contains('photos'))db.createObjectStore('photos');if(!db.objectStoreNames.contains('memory'))db.createObjectStore('memory')};r.onsuccess=()=>{this.db=r.result;res(this.db)};r.onerror=()=>rej(r.error)})},
   async put(id,blob){const db=await this.open();return new Promise((res,rej)=>{const tx=db.transaction('photos','readwrite');tx.objectStore('photos').put(blob,id);tx.oncomplete=()=>res();tx.onerror=()=>rej(tx.error)})},
   async get(id){try{const db=await this.open();return await new Promise(res=>{const q=db.transaction('photos').objectStore('photos').get(id);q.onsuccess=()=>res(q.result||null);q.onerror=()=>res(null)})}catch(e){return null}},
-  async del(id){try{const db=await this.open();db.transaction('photos','readwrite').objectStore('photos').delete(id)}catch(e){}}
+  async del(id){try{const db=await this.open();db.transaction('photos','readwrite').objectStore('photos').delete(id)}catch(e){}},
+  async remember(id,rec){try{const db=await this.open();await new Promise((res,rej)=>{const tx=db.transaction('memory','readwrite');tx.objectStore('memory').put(rec,id);tx.oncomplete=res;tx.onerror=()=>rej(tx.error)})}catch(e){}},
+  async memories(){try{const db=await this.open();return await new Promise(res=>{const out=[],c=db.transaction('memory').objectStore('memory').openCursor();c.onsuccess=e=>{const cur=e.target.result;if(cur){out.push(cur.value);cur.continue()}else res(out)};c.onerror=()=>res(out)})}catch(e){return[]}}
 };
+/* ---------- On-device food scanner (learns from you) ---------- */
+function loadScript(src){return new Promise((res,rej)=>{const ex=document.querySelector(`script[src="${src}"]`);if(ex&&ex.dataset.ok)return res();const sc=ex||document.createElement('script');sc.src=src;sc.async=true;sc.onload=()=>{sc.dataset.ok=1;res()};sc.onerror=()=>rej(new Error('load'));if(!ex)document.head.appendChild(sc)})}
+const SCAN={model:null,loading:null,
+  ready(){return !!this.model},
+  load(){if(this.model)return Promise.resolve(this.model);if(this.loading)return this.loading;
+    this.loading=(async()=>{await loadScript('https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js');await loadScript('https://cdn.jsdelivr.net/npm/@tensorflow-models/mobilenet@2.1.1/dist/mobilenet.min.js');this.model=await window.mobilenet.load({version:2,alpha:1.0});store.set('pf_scanner',1);return this.model})();
+    this.loading.catch(()=>{this.loading=null});return this.loading}
+};
+function blobImg(blob){return new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=rej;im.src=URL.createObjectURL(blob)})}
+async function scanPhoto(blob){
+  const m=await SCAN.load(),img=await blobImg(blob);
+  const t=window.tf.tidy(()=>{const e=m.infer(img,true).flatten();return e.div(e.norm())});
+  const vec=Array.from(await t.data());t.dispose();
+  const preds=await m.classify(img,5);URL.revokeObjectURL(img.src);
+  return{vec,preds};
+}
+const qv=v=>v.map(x=>Math.max(-127,Math.min(127,Math.round(x*400))));
+function sim(a,b){let d=0,na=0,nb=0;for(let i=0;i<a.length;i++){d+=a[i]*b[i];na+=a[i]*a[i];nb+=b[i]*b[i]}return na&&nb?d/Math.sqrt(na*nb):0}
+const LABELMAP=[[/pizza/i,'Pizza'],[/cheeseburger|hamburger/i,'Burger'],[/burrito/i,'Black bean burrito bowl'],[/banana/i,'Banana'],[/granny smith|apple/i,'Apple'],[/orange|lemon/i,'Orange'],
+  [/french loaf|bagel|pretzel|dough/i,'Whole-grain bread'],[/espresso/i,'Coffee, black'],[/eggnog|cup\b/i,'Tea with milk & sugar'],[/guacamole/i,'Avocado'],[/mashed potato/i,'Potato, boiled'],
+  [/broccoli|cauliflower|cabbage|cucumber|bell pepper|zucchini|artichoke|cardoon|mushroom/i,'Mixed salad'],[/carbonara|spaghetti/i,'Pasta, cooked'],[/chocolate/i,'Chocolate'],
+  [/consomme|hot pot|soup bowl/i,'Dal, cooked'],[/strawberry|pineapple|fig|pomegranate|jackfruit|custard apple/i,'Fruit & pumpkin seeds'],[/meat loaf|potpie/i,'Home-style chicken curry & rice'],
+  [/beer/i,'Beer'],[/red wine|wine bottle/i,'Wine'],[/plate|tray|mixing bowl|wok|frying pan/i,null]];
+function guessFromLabels(preds){const out=[],seen=new Set();preds.forEach(pr=>{if(pr.probability<0.06)return;for(const [re,name] of LABELMAP){if(re.test(pr.className)){if(name&&!seen.has(name)){const f=DB.find(x=>x.n===name);if(f){seen.add(name);out.push({f,p:pr.probability})}}break}}});return out}
 const photoURLs={};
 async function photoURL(id){if(photoURLs[id])return photoURLs[id];const b=await PDB.get(id);if(!b)return null;return photoURLs[id]=URL.createObjectURL(b)}
 function shrinkPhoto(file,max=1000){return new Promise((res,rej)=>{const img=new Image(),u=URL.createObjectURL(file);
@@ -860,7 +893,7 @@ function shrinkPhoto(file,max=1000){return new Promise((res,rej)=>{const img=new
 function openPhotoSheet(day,blob){
   const url=URL.createObjectURL(blob),picked=[];
   openSheet(`<img class="ph-hero" src="${url}" alt="Your meal photo">
-    <div class="ai" id="ai"><div class="spin"></div><div class="grow"><b>Checking your photo…</b><div class="xs muted">Finding foods and portions</div></div></div>
+    <div class="ai" id="ai"><div class="spin"></div><div class="grow"><b>Scanning your photo…</b><div class="xs muted">Looking for foods</div></div></div>
     <h2>What’s on the plate?</h2><p class="sm muted" style="margin:4px 0 12px" id="ph-sub">Tap each food you see.</p>
     <div class="search">${ic('search',20)}<input class="input" id="pq" type="search" placeholder="Search: rice, dal, egg…" autocomplete="off"></div>
     <div id="pk"></div><div class="res list" id="pr" style="max-height:30vh"></div>
@@ -879,19 +912,28 @@ function openPhotoSheet(day,blob){
       s.querySelectorAll('[data-pf]').forEach(e=>e.onclick=()=>{const f=findFood(e.dataset.pf);if(f){picked.push({f,q:1});buzz(8);drawPicked()}});
     };
     drawRes();drawPicked();$('#pq').oninput=drawRes;
-    analyzePhoto(blob).then(r=>{const box=$('#ai');if(!box)return;
-      if(r&&r.items&&r.items.length){
-        r.items.slice(0,8).forEach(it=>picked.push({f:{n:String(it.name||'Food').slice(0,40)+(it.portion?' ('+String(it.portion).slice(0,24)+')':''),srv:it.portion||'',kcal:Math.max(0,r0(+it.kcal||0)),p:r0(+it.protein||0),c:r0(+it.carbs||0),f:r0(+it.fat||0),fib:r0(+it.fiber||0)},q:1,ai:true}));
-        box.innerHTML=`<span class="tile sm" style="background:${GR.main}">${ic('spark',18,2.2)}</span><div class="grow"><b>Found ${r.items.length} food${r.items.length>1?'s':''}</b><div class="xs muted">AI estimate. Check portions before saving.</div></div><span class="badge">AI</span>`;
-        $('#ph-sub').textContent='Adjust portions, remove or add foods.';drawPicked();buzz(15);
-      }else if(r&&r.items){box.innerHTML=`<span class="tile sm" style="background:${GR.sun}">${ic('search',18,2.2)}</span><div class="grow"><b>No food spotted</b><div class="xs muted">Try a clearer, top-down photo, or tap foods below.</div></div>`}
-      else if(r&&r.off){box.innerHTML=`<span class="tile sm" style="background:${GR.dusk}">${ic('spark',18,2.2)}</span><div class="grow"><b>Auto-detect is not switched on yet</b><div class="xs muted">Tap the foods you see below.</div></div>`}
-      else{box.innerHTML=`<span class="tile sm" style="background:${GR.rose}">${ic('x',18,2.2)}</span><div class="grow"><b>Couldn’t check this photo</b><div class="xs muted">${r&&r.error==='limit'?'Daily photo checks used up. ':'Check your connection. '}Tap foods below instead.</div></div>`}
-    });
+    let scanVec=null;
+    const box=$('#ai'),setBox=(grad,icn,title,sub,badge)=>{if(!$('#ai'))return;box.innerHTML=`<span class="tile sm" style="background:${grad}">${ic(icn,18,2.2)}</span><div class="grow"><b>${title}</b><div class="xs muted">${sub}</div></div>${badge?`<span class="badge">${badge}</span>`:''}`};
+    const fill=(arr)=>{arr.forEach(x=>picked.push({f:x.f,q:x.q||1,ai:true}));drawPicked();buzz(15)};
+    if(!SCAN.ready())setBox(GR.main,'spark',store.get('pf_scanner',0)?'Scanning your photo…':'Preparing the food scanner…',store.get('pf_scanner',0)?'Looking for foods':'One-time setup, then it works offline');
+    (async()=>{
+      let scan=null;try{scan=await scanPhoto(blob);scanVec=scan.vec}catch(e){}
+      // 1) Your own memory first
+      if(scan){const mem=await PDB.memories();let best=null,bs=0;const q=qv(scan.vec);mem.forEach(m=>{const v=sim(q,m.vec);if(v>bs){bs=v;best=m}});
+        if(best&&bs>=0.78){fill(best.items.map(it=>({f:it.f,q:it.q})));setBox(GR.dusk,'dna','Recognised from your meals',`Matches a meal you saved on ${niceDate(best.day)}. Edit if needed.`,'Learned');$('#ph-sub').textContent='Adjust if anything changed.';return}}
+      // 2) Cloud AI if connected
+      if(CFG.sheetsEndpoint){const r=await analyzePhoto(blob);if(r&&r.items&&r.items.length){fill(r.items.slice(0,8).map(it=>({f:{n:String(it.name||'Food').slice(0,40)+(it.portion?' ('+String(it.portion).slice(0,24)+')':''),srv:it.portion||'',kcal:Math.max(0,r0(+it.kcal||0)),p:r0(+it.protein||0),c:r0(+it.carbs||0),f:r0(+it.fat||0),fib:r0(+it.fiber||0)}})));setBox(GR.main,'spark',`Found ${r.items.length} food${r.items.length>1?'s':''}`,'Check portions before saving.','AI');$('#ph-sub').textContent='Adjust portions, remove or add foods.';return}}
+      // 3) On-device guess
+      if(scan){const g=guessFromLabels(scan.preds);if(g.length){fill(g);setBox(GR.main,'spark','Looks like '+g.map(x=>x.f.n).join(', '),'Correct it below. SimpleMeal will remember.','Scan');$('#ph-sub').textContent='Fix anything that’s wrong.';return}
+        setBox(GR.sun,'spark','New meal for SimpleMeal','Tap what’s in it. Next time it will recognise it.');return}
+      setBox(GR.rose,'x','Scanner couldn’t start','It needs internet the first time. Tap foods below.');
+    })();
+    s._learn=()=>scanVec;
     const save=async(only)=>{const id='p'+Date.now().toString(36);
       try{await PDB.put(id,blob)}catch(e){toast('Couldn’t save the photo on this device');return}
       if(only)addEntry(day,{n:'Meal photo',kcal:0,p:0,c:0,f:0,photo:id});
-      else picked.forEach(x=>addEntry(day,Object.assign({},x.f,{photo:id}),x.q));
+      else{picked.forEach(x=>addEntry(day,Object.assign({},x.f,{photo:id}),x.q));
+        const v=s._learn&&s._learn();if(v)store.set('pf_learned',store.get('pf_learned',0)+1);if(v)PDB.remember(id,{vec:qv(v),items:picked.map(x=>({f:{n:x.f.n,srv:x.f.srv||'',kcal:x.f.kcal,p:x.f.p,c:x.f.c,f:x.f.f,fib:x.f.fib||0},q:x.q})),day});}
       URL.revokeObjectURL(url);closeSheet();buzz(15);toast(only?'Photo saved':'Meal saved with photo');rerender()};
     $('#ph-save').onclick=()=>save(false);$('#ph-only').onclick=()=>save(true);
   });
@@ -968,6 +1010,7 @@ function openAddSheet(day){
       $('#sr').innerHTML=items.length?items.map(f=>`<div class="li"><div class="grow"><div class="t">${esc(f.n)}</div><div class="s">${esc(f.srv)}<span class="num"> · ${f.kcal} kcal</span></div></div><button class="icon-btn on" data-f="${esc(f.n)}" aria-label="Add ${esc(f.n)}">${ic('plus',20,2.4)}</button></div>`).join(''):'<div class="empty">No match. Add a custom food.</div>';
     };
     draw();$('#sq').oninput=draw;$('#sx').onclick=closeSheet;
+    if(store.get('pf_scanner',0))SCAN.load().catch(()=>{});
     $('#ph-cam').onchange=e=>handlePhotoInput(day,e.target);$('#ph-pick').onchange=e=>handlePhotoInput(day,e.target);
     s.onclick=e=>{const b=e.target.closest('[data-f]');if(!b)return;const f=findFood(b.dataset.f);if(!f)return;addEntry(day,f);buzz(15);toast('Added '+f.n);rerender()};
     $('#cadd').onclick=()=>{const n=$('#cn').value.trim(),k=parseFloat($('#ck').value);if(!n||!(k>=0)){$('#cn').focus();return}
@@ -1056,10 +1099,46 @@ function dna(){
     ['Protein days hit',logged.length?Math.round(proHit*100)+'%':'Learning…'],
     ['Favourite food',fav||'Learning…'],
     ['Liked meals',LIKES.length?LIKES.length+' saved':'Tap ♥ on meals'],
+    ['Meals learned from photos',String(store.get('pf_learned',0))],
   ];
   const sexC={female:'F',male:'M',other:'X'}[p.sex];
   const code=[sexC+r0(p.age),'H'+r0(p.heightCm),'W'+r0(p.weightKg)+(p.goalKg?'>'+r0(p.goalKg):''),{lose:'L',maintain:'B',gain:'G'}[c.goal]+({gentle:1,steady:2,fast:3}[p.pace]||2),'A'+[1.2,1.375,1.55,1.725,1.9].indexOf(p.activity),{omni:'O',pesc:'P',veg:'V',vegan:'VG'}[p.pattern]+'-'+p.style.slice(0,2).toUpperCase(),'K'+r10(c.target)].join('-');
   return{traits,memory,code};
+}
+let dnaAnim=null;
+const DNA_COL=['#F2546B','#3D8BFF','#2FBF71','#F5A524'],DNA_L='ATCG',DNA_PAIR=[1,0,3,2];
+function mountHelix(canvas,code){
+  if(dnaAnim)dnaAnim.stop();
+  const ctx=canvas.getContext('2d');let h=0;for(const ch of code)h=(h*31+ch.charCodeAt(0))>>>0;
+  const N=16,bases=[];for(let i=0;i<N;i++){h=(Math.imul(h,1103515245)+12345)>>>0;bases.push((h>>>16)%4)}
+  let W=0,H=0,t=0,last=0,raf=0,running=true,visible=true;
+  const reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const size=()=>{const d=Math.min(2,window.devicePixelRatio||1);W=canvas.clientWidth;H=canvas.clientHeight;canvas.width=W*d;canvas.height=H*d;ctx.setTransform(d,0,0,d,0,0)};
+  const rgba=(hex,a)=>{const n=parseInt(hex.slice(1),16);return`rgba(${n>>16},${n>>8&255},${n&255},${a})`};
+  function draw(){
+    if(!W)return;ctx.clearRect(0,0,W,H);
+    const cy=H/2,A=H*.36,k=1.55*2*Math.PI/W,items=[];
+    for(const sgn of [1,-1]){const steps=140,base=sgn>0?'#8B6CFF':'#2E6BFF';let px=0,py=0,pz=0;
+      for(let i=0;i<=steps;i++){const x=i/steps*W,th=x*k+t,y=cy+sgn*A*Math.sin(th),z=sgn*Math.cos(th);
+        if(i){const zz=(z+pz)/2,d=(zz+1)/2,x1=px,y1=py;items.push({z:zz,f:()=>{ctx.strokeStyle=rgba(base,.22+.78*d);ctx.lineWidth=1.4+4*d;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x,y);ctx.stroke()}})}
+        px=x;py=y;pz=z;}
+    }
+    for(let i=0;i<N;i++){const x=(i+.5)/N*W,th=x*k+t,s1=Math.sin(th),c1=Math.cos(th),y1=cy+A*s1,y2=cy-A*s1,ym=(y1+y2)/2,b1=bases[i],b2=DNA_PAIR[b1];
+      const d1=(c1+1)/2,d2=(1-c1)/2;
+      items.push({z:c1*.5,f:()=>{ctx.strokeStyle=rgba(DNA_COL[b1],.35+.6*d1);ctx.lineWidth=2.2;ctx.beginPath();ctx.moveTo(x,y1);ctx.lineTo(x,ym);ctx.stroke()}});
+      items.push({z:-c1*.5,f:()=>{ctx.strokeStyle=rgba(DNA_COL[b2],.35+.6*d2);ctx.lineWidth=2.2;ctx.beginPath();ctx.moveTo(x,ym);ctx.lineTo(x,y2);ctx.stroke()}});
+      for(const [y,z,b] of [[y1,c1,b1],[y2,-c1,b2]]){const d=(z+1)/2;items.push({z:z+.01,f:()=>{
+        if(d>.72){ctx.fillStyle=DNA_COL[b];ctx.beginPath();ctx.arc(x,y,8.5,0,7);ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='rgba(255,255,255,.9)';ctx.stroke();ctx.fillStyle='#fff';ctx.font='700 9.5px Sora,system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(DNA_L[b],x,y+.5)}
+        else{ctx.fillStyle=rgba(DNA_COL[b],.35+.65*d);ctx.beginPath();ctx.arc(x,y,2.5+3.5*d,0,7);ctx.fill()}}})}
+    }
+    items.sort((a,b)=>a.z-b.z).forEach(it=>it.f());
+  }
+  function frame(ts){if(!running)return;const dt=last?Math.min(48,ts-last):16;last=ts;t+=dt*.00085;draw();if(visible)raf=requestAnimationFrame(frame);else last=0}
+  size();draw();
+  const ro=window.ResizeObserver?new ResizeObserver(()=>{size();draw()}):null;ro&&ro.observe(canvas);
+  const io=window.IntersectionObserver?new IntersectionObserver(es=>{visible=es[0].isIntersecting;if(visible&&running&&!reduce){cancelAnimationFrame(raf);raf=requestAnimationFrame(frame)}}):null;io&&io.observe(canvas);
+  if(!reduce)raf=requestAnimationFrame(frame);
+  dnaAnim={stop(){running=false;cancelAnimationFrame(raf);ro&&ro.disconnect();io&&io.disconnect()}};
 }
 function helix(code){
   const cols=['#10B981','#0EA5E9','#E2557B','#EAA032','#8B5CF6','#22B8CF'];
@@ -1106,7 +1185,8 @@ function renderMe(){
 
     <div class="glass card">
       <div class="row" style="margin-bottom:6px"><span class="tile sm" style="background:${GR.main}">${ic('dna',18,2.2)}</span><h3 class="grow">Your Food DNA</h3><span class="xs faint" style="font-weight:700">Learns as you log</span></div>
-      ${helix(d.code)}
+      <div class="dna-legend">${['Activity','Target','Calories','Goal'].map((n,i)=>`<span><i style="background:${DNA_COL[i]}"></i>${DNA_L[i]} · ${n}</span>`).join('')}</div>
+      <div class="dna-wrap"><canvas class="dna-canvas" id="dna" role="img" aria-label="Animated DNA helix built from your nutrition profile"></canvas></div>
       <div class="opts two" style="margin-top:6px">${d.traits.map(t=>`<div class="row" style="gap:10px;padding:10px;border-radius:18px;background:var(--hair)"><span class="tile sm" style="background:${t[3]};width:32px;height:32px;border-radius:10px">${ic(t[0],16,2.2)}</span><div style="min-width:0"><div class="xs faint" style="font-weight:700">${t[1]}</div><div class="sm" style="font-weight:700;line-height:1.25">${esc(t[2])}</div></div></div>`).join('')}</div>
       <div class="list" style="margin-top:14px">${d.memory.map(m=>`<div class="li" style="padding:10px 0"><span class="grow sm muted" style="font-weight:700">${m[0]}</span><span class="sm" style="font-weight:700;text-align:right;max-width:60%">${esc(m[1])}</span></div>`).join('')}</div>
       <div class="dna-code" style="margin-top:12px">${esc(d.code)}</div>
@@ -1141,6 +1221,7 @@ function renderMe(){
     <div class="note">${ic('shield',20)}<div class="sm"><b>SimpleMeal is an app, not a doctor or dietitian.</b>It gives general guidance only. For medical advice, talk to a qualified professional. Your food log stays on this phone.</div></div>
     <button class="foot" data-whatsnew style="display:block;width:100%;border:0;background:none;cursor:pointer">SimpleMeal version ${RELEASE}${buildDate()?' · updated '+buildDate():''}</button>
   </div>`;
+  mountHelix($('#dna'),d.code);
   $('#edit').onclick=()=>startOnboarding(true);
   $('#av').onclick=openAvatarSheet;
   $('#dcopy').onclick=async()=>{const {code,raw}=await packAll();copyText(code,'Backup DNA code copied');$('#dsize').textContent=`${(raw/1024).toFixed(1)} KB of data packed into a ${(code.length/1024).toFixed(1)} KB code. Keep it somewhere safe.`};
