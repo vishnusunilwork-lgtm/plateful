@@ -17,6 +17,30 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=Manrope:wght@500;600;700&display=swap" rel="stylesheet">
+<style>html.restoring body{visibility:hidden}</style>
+<script>
+/* SimpleMeal safe storage: if browser storage was cleared (e.g. by another app on the same address), restore from the protected copy. */
+(function(){
+  try{if(localStorage.getItem('pf_profile'))return}catch(e){return}
+  if(!window.indexedDB)return;
+  document.documentElement.classList.add('restoring');
+  var done=function(){document.documentElement.classList.remove('restoring')};
+  setTimeout(done,2500);
+  var r;try{r=indexedDB.open('simplemeal-safe',1)}catch(e){return done()}
+  r.onupgradeneeded=function(){r.result.createObjectStore('kv')};
+  r.onerror=done;
+  r.onsuccess=function(){
+    var db=r.result,data={};
+    try{var c=db.transaction('kv').objectStore('kv').openCursor()}catch(e){return done()}
+    c.onsuccess=function(ev){var cur=ev.target.result;
+      if(cur){data[cur.key]=cur.value;cur.continue();return}
+      if(data.pf_profile){try{Object.keys(data).forEach(function(k){localStorage.setItem(k,data[k])});sessionStorage.setItem('sm_restored','1')}catch(e){}location.reload()}
+      else done();
+    };
+    c.onerror=done;
+  };
+})();
+</script>
 <script src="config.js"></script>
 <style>
 :root{
@@ -306,10 +330,20 @@ const APP_VERSION='__APP_VERSION__';
 const CFG=window.SIMPLEMEAL_CONFIG||window.NOURI_CONFIG||window.PLATEFUL_CONFIG||{};
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const LB=0.45359237;
+const SAFE={db:null,q:{},t:null,
+  open(){return this.db?Promise.resolve(this.db):new Promise((res,rej)=>{const r=indexedDB.open('simplemeal-safe',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>{this.db=r.result;res(this.db)};r.onerror=()=>rej(r.error)})},
+  put(k,str){if(!window.indexedDB)return;this.q[k]=str;clearTimeout(this.t);this.t=setTimeout(()=>this.flush(),250)},
+  async flush(){const q=this.q;this.q={};try{const db=await this.open();const tx=db.transaction('kv','readwrite'),st=tx.objectStore('kv');Object.keys(q).forEach(k=>q[k]==null?st.delete(k):st.put(q[k],k))}catch(e){}},
+  mirrorAll(){try{Object.keys(localStorage).filter(k=>k.startsWith('pf_')).forEach(k=>this.put(k,localStorage.getItem(k)))}catch(e){}}
+};
 const store={
   get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},
-  set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+  set(k,v){const str=JSON.stringify(v);try{localStorage.setItem(k,str)}catch(e){}if(k.startsWith('pf_'))SAFE.put(k,str)},
+  del(k){try{localStorage.removeItem(k)}catch(e){}SAFE.put(k,null)}
 };
+SAFE.mirrorAll();
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')SAFE.flush()});
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const r0=n=>Math.round(n), r5=n=>Math.round(n/5)*5, r10=n=>Math.round(n/10)*10;
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
@@ -1119,6 +1153,8 @@ function copyText(text,msg){(navigator.clipboard?navigator.clipboard.writeText(t
 let draft=null,obStep=0;
 const STEPS=['welcome','name','sex','age','height','weight','goal','activity','food','health','rhythm','build'];
 function startOnboarding(edit){
+  const saved=!edit&&store.get('pf_draft',null);
+  if(saved&&saved.draft){draft=saved.draft;obStep=Math.min(saved.step||0,STEPS.length-2);$('#ob').classList.remove('hide');drawStep();return}
   draft=JSON.parse(JSON.stringify(profile||{units:'metric',name:'',email:'',backup:true,age:30,sex:null,heightCm:165,weightKg:70,goalKg:null,activity:1.375,goal:null,pace:'steady',stage:'none',style:'balanced',pattern:'omni',excl:[],cond:[],meals:3,wake:'07:00',sleep:'23:00',workout:''}));
   if(draft.backup===undefined)draft.backup=true;
   obStep=edit?1:0;$('#ob').classList.remove('hide');drawStep();
@@ -1189,6 +1225,7 @@ function drawStep(){
       body=`<div class="building"><div class="spin"></div><h2>Building your plan</h2><p class="muted">Calculating your targets and meals…</p></div>`;break;
   }
   B.innerHTML=body;B.scrollTop=0;
+  if(!profile&&st!=='build')store.set('pf_draft',{draft,step:obStep});
   F.innerHTML=st==='build'?'':(st==='welcome'?`<div style="display:grid;gap:8px;width:100%"><button class="btn wide" id="ob-next">${nextLabel}</button><button class="btn ghost wide" id="ob-restore">I have a backup code</button><p class="xs faint row" style="justify-content:center;gap:6px;margin-top:2px">${ic('shield',14)}<span>A helpful app, not a doctor or dietitian.</span></p></div>`:`<button class="btn wide" id="ob-next" ${canNext?'':'disabled style="opacity:.45"'}>${nextLabel}</button>`);
   bindStep(st);
 }
@@ -1223,7 +1260,7 @@ function bindStep(st){
 function finishOnboarding(){
   const isNew=!profile;
   if(draft.sex==='male')draft.stage='none';
-  profile=draft;units=profile.units;store.set('pf_profile',profile);
+  profile=draft;units=profile.units;store.set('pf_profile',profile);store.del('pf_draft');
   const t=dkey(new Date());if(!weights.some(x=>x.d===t)){weights.push({d:t,kg:profile.weightKg});store.set('pf_weights',weights)}
   backupToSheet(isNew?'created':'updated');
   setTimeout(()=>{$('#ob').classList.add('hide');go('today');show('today');toast(isNew?'Your plan is ready':'Plan updated')},1400);
@@ -1343,7 +1380,8 @@ if('serviceWorker' in navigator&&hosted){
 }
 
 /* ---------- boot ---------- */
-if(profile){go(location.hash.slice(1)||'today');show(location.hash.slice(1)||'today');flushSheet()}
+if(profile){go(location.hash.slice(1)||'today');show(location.hash.slice(1)||'today');flushSheet();
+  try{if(sessionStorage.getItem('sm_restored')){sessionStorage.removeItem('sm_restored');setTimeout(()=>toast('Your data was restored'),600)}}catch(e){}}
 else startOnboarding(false);
 window.SimpleMeal={compute,get profile(){return profile}};
 
