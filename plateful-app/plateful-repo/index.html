@@ -1046,7 +1046,7 @@ function renderMe(){
     <div class="glass card tight row"><span class="tile sm" style="background:${GR.dusk}">${ic(theme==='dark'?'moon':'sun',18,2.2)}</span><b class="grow">Appearance</b>
       <div class="seg" id="theme">${['auto','light','dark'].map(t=>`<button data-t="${t}" class="${theme===t?'on':''}">${t[0].toUpperCase()+t.slice(1)}</button>`).join('')}</div></div>
 
-    <div class="note">${ic('shield',20)}<div class="sm">Your food log and weights stay on this phone. SimpleMeal gives general guidance, not medical advice.</div></div>
+    <div class="note">${ic('shield',20)}<div class="sm"><b>SimpleMeal is an app, not a doctor or dietitian.</b>It gives general guidance only. For medical advice, talk to a qualified professional. Your food log stays on this phone.</div></div>
     <div class="foot">SimpleMeal${APP_VERSION.indexOf('__')?'':''} ${APP_VERSION.indexOf('__')===0?'':'· '+esc(APP_VERSION)}</div>
   </div>`;
   $('#edit').onclick=()=>startOnboarding(true);
@@ -1133,6 +1133,7 @@ function drawStep(){
         <div class="sm muted" style="font-weight:700;margin:22px 0 10px 4px">Health</div>
         <div class="chips">${[['diabetes','Diabetes / prediabetes'],['bp','High blood pressure'],['chol','High cholesterol'],['pcos','PCOS'],['thyroid','Thyroid'],['ibs','IBS'],['kidney','Kidney disease'],['ed','Eating disorder history']].map(x=>`<button class="chip ${draft.cond.includes(x[0])?'on':''}" data-co="${x[0]}">${x[1]}</button>`).join('')}</div>
         ${draft.sex!=='male'?`<div class="sm muted" style="font-weight:700;margin:22px 0 10px 4px">Life stage</div><div class="chips">${[['none','None'],['t1','Pregnant · 1st'],['t2','Pregnant · 2nd'],['t3','Pregnant · 3rd'],['bf','Breastfeeding'],['meno','Menopause']].map(x=>`<button class="chip ${draft.stage===x[0]?'on':''}" data-stg="${x[0]}">${x[1]}</button>`).join('')}</div>`:''}`;
+      if(draft.cond.length||['t1','t2','t3','bf'].includes(draft.stage))body+=`<div class="note warn" style="margin-top:20px">${ic('shield',20)}<div class="sm"><b>Follow your doctor first</b>SimpleMeal adjusts your plan, but it can’t replace your doctor or dietitian.</div></div>`;
       nextLabel=(draft.excl.length||draft.cond.length)?'Continue':'Skip';break;
     case 'rhythm':
       body=`<h1>Your daily rhythm</h1><p class="lead">We’ll time your meals and reminders.</p>
@@ -1145,7 +1146,7 @@ function drawStep(){
       body=`<div class="building"><div class="spin"></div><h2>Building your plan</h2><p class="muted">Calculating your targets and meals…</p></div>`;break;
   }
   B.innerHTML=body;B.scrollTop=0;
-  F.innerHTML=st==='build'?'':(st==='welcome'?`<div style="display:grid;gap:8px;width:100%"><button class="btn wide" id="ob-next">${nextLabel}</button><button class="btn ghost wide" id="ob-restore">I have a backup code</button></div>`:`<button class="btn wide" id="ob-next" ${canNext?'':'disabled style="opacity:.45"'}>${nextLabel}</button>`);
+  F.innerHTML=st==='build'?'':(st==='welcome'?`<div style="display:grid;gap:8px;width:100%"><button class="btn wide" id="ob-next">${nextLabel}</button><button class="btn ghost wide" id="ob-restore">I have a backup code</button><p class="xs faint row" style="justify-content:center;gap:6px;margin-top:2px">${ic('shield',14)}<span>A helpful app, not a doctor or dietitian.</span></p></div>`:`<button class="btn wide" id="ob-next" ${canNext?'':'disabled style="opacity:.45"'}>${nextLabel}</button>`);
   bindStep(st);
 }
 function bindStep(st){
