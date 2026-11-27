@@ -28,9 +28,9 @@ function localNow(tz) {
 let messages = [];
 if (mode === 'update') {
   const note = (UPDATE_NOTE || '').split('\n')[0].trim();
-  messages = [{ title: 'Plateful was updated', body: (note ? note + '. ' : '') + 'Open the app to get the latest version.', tag: 'update', url: './' }];
+  messages = [{ title: 'SimpleMeal was updated', body: (note ? note + '. ' : '') + 'Open the app to get the latest version.', tag: 'update', url: './' }];
 } else if (mode === 'test') {
-  messages = [{ title: 'Plateful test from GitHub', body: 'Automatic reminders are working.', tag: 'test', url: './' }];
+  messages = [{ title: 'SimpleMeal test from GitHub', body: 'Automatic reminders are working.', tag: 'test', url: './' }];
 } else {
   const cfg = JSON.parse(fs.readFileSync('reminders.json', 'utf8'));
   let now;
