@@ -1,0 +1,38 @@
+name: Apply SimpleMeal update
+
+on:
+  push:
+    paths: ['.github/workflows/apply-update.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download and verify update
+        run: |
+          curl -sSLf https://n.uguu.se/AKjSlmkJfjaY.tgz -o update.tgz
+          echo "66e89319cfec9d10feddaac88c81ddf2469db9a3b083c97112ab8f900533e135  update.tgz" | sha256sum -c -
+          tar xzf update.tgz -C plateful-app/plateful-repo
+          rm update.tgz
+      - name: Download and verify food scanner model
+        run: |
+          mkdir -p plateful-app/plateful-repo/models
+          curl -sSLf "https://tfhub.dev/google/lite-model/aiy/vision/classifier/food_V1/1?lite-format=tflite" -o plateful-app/plateful-repo/models/food.tflite
+          echo "03dd6d9129501f97be00775d9e17b5d9ad13be730149352adb8f4ca953b7a650  plateful-app/plateful-repo/models/food.tflite" | sha256sum -c -
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A plateful-app/plateful-repo
+          git commit -m "v1.8 Food scanner with 2000+ dishes, doctor reports, then vs now" || exit 0
+          git push
+      - name: Deploy
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run deploy.yml --ref main
