@@ -1,0 +1,1338 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Plateful — Personal Diet Planner</title>
+<meta name="theme-color" content="#2e6b45">
+<meta name="description" content="Personal diet planner: calories, macros, meal plans, food log and reminders.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Plateful">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<script src="config.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#eef2ec; --surface:#ffffff; --surface2:#e3eae1; --ink:#17231b; --muted:#56655b; --line:#d3ddd1;
+  --accent:#2e6b45; --accent-ink:#ffffff; --accent-soft:#d6e8da;
+  --pro:#a3325a; --carb:#c98a12; --fat:#3e6e9e; --fib:#5d8a2c; --water:#2b8aa8;
+  --warn:#9a5b00; --warn-soft:#fbecd2; --danger:#a82e2e; --danger-soft:#f8dddd;
+  --shadow:0 1px 0 rgba(23,35,27,.06);
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0f1611; --surface:#17211a; --surface2:#1f2b23; --ink:#e6eee8; --muted:#9aaa9f; --line:#2b3a30;
+    --accent:#7cc797; --accent-ink:#0c1a11; --accent-soft:#1e3a28;
+    --pro:#e0789c; --carb:#e8b23f; --fat:#7fa9d6; --fib:#9ccc63; --water:#5cc0dd;
+    --warn:#f0b75a; --warn-soft:#3a2a10; --danger:#f08a8a; --danger-soft:#3b1a1a;
+    --shadow:none; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0f1611; --surface:#17211a; --surface2:#1f2b23; --ink:#e6eee8; --muted:#9aaa9f; --line:#2b3a30;
+  --accent:#7cc797; --accent-ink:#0c1a11; --accent-soft:#1e3a28;
+  --pro:#e0789c; --carb:#e8b23f; --fat:#7fa9d6; --fib:#9ccc63; --water:#5cc0dd;
+  --warn:#f0b75a; --warn-soft:#3a2a10; --danger:#f08a8a; --danger-soft:#3b1a1a;
+  --shadow:none; color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:calc(env(safe-area-inset-top,0px) + 64px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Atkinson Hyperlegible",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+h1,h2,h3,.display{font-family:"Bricolage Grotesque","Avenir Next","Segoe UI",system-ui,sans-serif;letter-spacing:-.01em;line-height:1.15}
+h1{font-size:1.5rem;margin:0;font-weight:800}
+h2{font-size:1.3rem;margin:0 0 .75rem;font-weight:700}
+h3{font-size:1.05rem;margin:0 0 .4rem;font-weight:700}
+p{margin:0 0 .75rem}
+a{color:var(--accent)}
+img{max-width:100%}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px;border-radius:6px}
+
+header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.top-in{max-width:760px;margin:0 auto;padding:.7rem 1rem;display:flex;align-items:center;gap:.6rem}
+.logo{width:34px;height:34px;flex:none}
+.top-in .sub{color:var(--muted);font-size:.85rem;margin-left:auto;text-align:right}
+
+main{max-width:760px;margin:0 auto;padding:1rem 1rem 6.5rem}
+.view{display:none}
+.view.on{display:block}
+
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--surface);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+.tabs-in{max-width:760px;margin:0 auto;display:grid;grid-template-columns:repeat(6,1fr)}
+.tab{background:none;border:0;padding:.5rem .1rem .55rem;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:.72rem;color:var(--muted);cursor:pointer}
+.tab svg{width:22px;height:22px}
+.tab.on{color:var(--accent);font-weight:700}
+
+.card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:1.1rem;margin-bottom:1rem;box-shadow:var(--shadow)}
+.card.flat{background:var(--surface2);border-color:transparent}
+.muted{color:var(--muted)}
+.small{font-size:.86rem}
+.hint{color:var(--muted);font-size:.85rem;margin:.35rem 0 0}
+.row{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap}
+.spacer{flex:1}
+
+/* form */
+.form fieldset{border:0;padding:0;margin:0 0 1.1rem}
+.form legend,.form .lbl{font-weight:700;margin-bottom:.4rem;display:block;padding:0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:.75rem;margin-bottom:1rem}
+label.f{display:flex;flex-direction:column;gap:.3rem;font-weight:700;font-size:.92rem}
+.opt{font-weight:400;color:var(--muted);font-size:.8rem}
+input[type=text],input[type=number],input[type=time],input[type=date],input[type=search],select{width:100%;padding:.65rem .75rem;border:1px solid var(--line);border-radius:12px;background:var(--bg);min-height:46px}
+input:focus,select:focus{border-color:var(--accent)}
+.chips{display:flex;flex-wrap:wrap;gap:.45rem}
+.chip{position:relative}
+.chip input{position:absolute;opacity:0;pointer-events:none}
+.chip span{display:inline-block;padding:.5rem .85rem;border:1px solid var(--line);border-radius:999px;background:var(--bg);cursor:pointer;font-size:.92rem;user-select:none}
+.chip input:checked + span{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.chip input:focus-visible + span{outline:3px solid var(--accent);outline-offset:2px}
+.seg{display:inline-flex;background:var(--surface2);border-radius:12px;padding:3px;margin-bottom:1rem}
+.seg button{border:0;background:none;padding:.45rem .8rem;border-radius:10px;cursor:pointer;font-size:.9rem}
+.seg button.on{background:var(--surface);font-weight:700;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:.4rem;border:0;border-radius:12px;padding:.7rem 1.1rem;background:var(--accent);color:var(--accent-ink);font-weight:700;cursor:pointer;min-height:46px}
+.btn.ghost{background:var(--surface2);color:var(--ink)}
+.btn.sm{padding:.4rem .7rem;min-height:36px;font-size:.88rem;border-radius:10px}
+.btn.wide{width:100%}
+.iconbtn{border:0;background:var(--surface2);width:34px;height:34px;border-radius:10px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;font-size:1.1rem;line-height:1;flex:none}
+details.more{margin-bottom:1rem}
+details.more summary{cursor:pointer;font-weight:700;padding:.4rem 0;color:var(--accent)}
+.err{color:var(--danger);font-weight:700;margin-top:.6rem}
+
+/* notes */
+.note{border-radius:14px;padding:.75rem .9rem;margin-bottom:.6rem;font-size:.93rem;background:var(--accent-soft)}
+.note.warn{background:var(--warn-soft)}
+.note.danger{background:var(--danger-soft)}
+.note b{display:block;margin-bottom:.15rem}
+
+/* plate hero */
+.hero{display:grid;grid-template-columns:auto 1fr;gap:1.2rem;align-items:center}
+.plate{width:min(46vw,210px);aspect-ratio:1;position:relative}
+.plate svg{width:100%;height:100%;display:block}
+.plate .ctr{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.plate .kcal{font-family:"Bricolage Grotesque",system-ui,sans-serif;font-weight:800;font-size:clamp(1.8rem,8vw,2.6rem);line-height:1}
+.plate .unit{color:var(--muted);font-size:.8rem}
+.macros{display:flex;flex-direction:column;gap:.55rem}
+.mac{display:grid;grid-template-columns:12px 1fr auto;gap:.5rem;align-items:baseline}
+.dot{width:12px;height:12px;border-radius:4px;align-self:center}
+.mac .g{font-weight:700;font-size:1.15rem;font-family:"Bricolage Grotesque",system-ui,sans-serif}
+.mac .pc{color:var(--muted);font-size:.82rem}
+@media (max-width:460px){.hero{grid-template-columns:1fr;justify-items:center}.macros{width:100%}}
+
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.6rem}
+.stat{background:var(--surface2);border-radius:14px;padding:.75rem .85rem}
+.stat .v{font-family:"Bricolage Grotesque",system-ui,sans-serif;font-weight:700;font-size:1.35rem}
+.stat .k{color:var(--muted);font-size:.82rem}
+.stat .d{font-size:.82rem;margin-top:.2rem}
+
+.tbl-wrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.92rem}
+th,td{text-align:left;padding:.5rem .4rem;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:700;font-size:.82rem}
+td.r,th.r{text-align:right;white-space:nowrap}
+
+.timeline{list-style:none;margin:0;padding:0;position:relative}
+.timeline li{display:grid;grid-template-columns:64px 1fr;gap:.7rem;padding:.45rem 0}
+.timeline .t{font-weight:700;font-family:"Bricolage Grotesque",system-ui,sans-serif}
+
+/* meals */
+.meal{border-top:1px solid var(--line);padding:.9rem 0}
+.meal:first-of-type{border-top:0;padding-top:.2rem}
+.meal .head{display:flex;align-items:baseline;gap:.5rem;flex-wrap:wrap}
+.meal .slot{font-weight:700;color:var(--accent)}
+.meal .time{color:var(--muted);font-size:.85rem}
+.meal .name{font-family:"Bricolage Grotesque",system-ui,sans-serif;font-weight:700;font-size:1.1rem;margin:.15rem 0 .35rem}
+.ing{margin:0 0 .4rem;padding-left:1.1rem;font-size:.93rem}
+.pills{display:flex;gap:.35rem;flex-wrap:wrap}
+.pill{font-size:.8rem;padding:.15rem .5rem;border-radius:999px;background:var(--surface2)}
+.pill.p{color:var(--pro)} .pill.c{color:var(--carb)} .pill.f{color:var(--fat)}
+
+/* bars */
+.bar{height:10px;background:var(--surface2);border-radius:999px;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:999px}
+.barrow{display:grid;grid-template-columns:80px 1fr 96px;gap:.6rem;align-items:center;margin:.45rem 0;font-size:.9rem}
+.barrow .r{text-align:right;font-size:.85rem}
+
+/* log */
+.datenav{display:flex;align-items:center;gap:.5rem;margin-bottom:.8rem}
+.datenav .d{font-weight:700;flex:1;text-align:center;font-family:"Bricolage Grotesque",system-ui,sans-serif;font-size:1.1rem}
+.rings{display:grid;grid-template-columns:repeat(4,1fr);gap:.4rem;text-align:center}
+.ring{position:relative}
+.ring svg{width:100%;max-width:92px;display:block;margin:0 auto}
+.ring .rv{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:.78rem;line-height:1.15}
+.ring .rv b{font-size:1rem;font-family:"Bricolage Grotesque",system-ui,sans-serif}
+.ring .rl{font-size:.8rem;color:var(--muted);margin-top:.2rem}
+.entry{display:flex;align-items:center;gap:.5rem;padding:.6rem 0;border-bottom:1px solid var(--line)}
+.entry .nm{flex:1;min-width:0}
+.entry .nm div:first-child{font-weight:700;overflow:hidden;text-overflow:ellipsis}
+.qty{display:flex;align-items:center;gap:.3rem}
+.qty span{min-width:2.2em;text-align:center;font-weight:700}
+.results{max-height:340px;overflow-y:auto;margin-top:.5rem;border:1px solid var(--line);border-radius:12px}
+.res{display:flex;align-items:center;gap:.5rem;padding:.55rem .7rem;border-bottom:1px solid var(--line)}
+.res:last-child{border-bottom:0}
+.res .nm{flex:1;min-width:0;font-size:.93rem}
+.empty{text-align:center;color:var(--muted);padding:1.2rem .5rem}
+
+/* chart */
+.chart{width:100%;overflow-x:auto}
+.chart svg{width:100%;min-width:300px;height:auto;display:block}
+
+/* learn */
+.learn details{border-top:1px solid var(--line);padding:.2rem 0}
+.learn details:first-of-type{border-top:0}
+.learn summary{cursor:pointer;padding:.7rem 0;font-family:"Bricolage Grotesque",system-ui,sans-serif;font-weight:700;font-size:1.05rem;list-style:none;display:flex;align-items:center;gap:.5rem}
+.learn summary::-webkit-details-marker{display:none}
+.learn summary::after{content:"+";margin-left:auto;font-size:1.3rem;color:var(--muted)}
+.learn details[open] summary::after{content:"–"}
+.learn .body{padding:0 0 .8rem;max-width:68ch}
+.learn ul{padding-left:1.15rem;margin:.2rem 0 .7rem}
+.learn li{margin-bottom:.3rem}
+
+.foot{color:var(--muted);font-size:.8rem;text-align:center;margin-top:1.5rem}
+
+/* hide-numbers mode */
+body.nonum .num{display:none !important}
+.nonum-only{display:none}
+body.nonum .nonum-only{display:block}
+
+.banner{position:fixed;left:.75rem;right:.75rem;bottom:calc(70px + env(safe-area-inset-bottom,0px));z-index:7;max-width:736px;margin:0 auto;background:var(--ink);color:var(--bg);border-radius:14px;padding:.7rem .8rem;display:flex;gap:.6rem;align-items:center;box-shadow:0 8px 28px rgba(0,0,0,.28);font-size:.93rem}
+.banner[hidden]{display:none}
+.banner .btn{background:var(--accent);color:var(--accent-ink);flex:none}
+.banner .x{background:transparent;color:inherit;border:0;font-size:1.3rem;cursor:pointer;padding:.2rem .4rem}
+textarea.code{width:100%;min-height:96px;margin-top:.6rem;font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);padding:.6rem}
+.steps{padding-left:1.2rem;margin:.4rem 0 .8rem}
+.steps li{margin-bottom:.3rem}
+@media (prefers-reduced-motion:no-preference){
+  .plate .seg-arc{transition:stroke-dasharray .6s ease}
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="top-in">
+    <svg class="logo" viewBox="0 0 40 40" aria-hidden="true">
+      <circle cx="20" cy="20" r="18" fill="none" stroke="var(--line)" stroke-width="4"/>
+      <circle cx="20" cy="20" r="18" fill="none" stroke="var(--pro)" stroke-width="4" stroke-dasharray="34 200" transform="rotate(-90 20 20)"/>
+      <circle cx="20" cy="20" r="18" fill="none" stroke="var(--carb)" stroke-width="4" stroke-dasharray="46 200" stroke-dashoffset="-36" transform="rotate(-90 20 20)"/>
+      <circle cx="20" cy="20" r="18" fill="none" stroke="var(--fat)" stroke-width="4" stroke-dasharray="28 200" stroke-dashoffset="-84" transform="rotate(-90 20 20)"/>
+      <path d="M20 11c-4 3-5 8-3 13 3-1 6-5 3-13z" fill="var(--accent)"/>
+    </svg>
+    <h1>Plateful</h1>
+    <div class="sub" id="hello">Your personal diet planner</div>
+  </div>
+</header>
+
+<main>
+<!-- PROFILE -->
+<section id="v-profile" class="view">
+  <div class="card flat">
+    <h2>Let’s understand your body</h2>
+    <p class="muted" style="margin:0">Fill this in once. Plateful uses the same equations dietitians use to estimate your energy needs, then builds macros, a meal schedule and a day of meals around your food choices and health needs.</p>
+  </div>
+
+  <form id="pf" class="card form" novalidate>
+    <div class="seg" id="units" role="group" aria-label="Units">
+      <button type="button" data-u="metric" class="on">kg · cm</button>
+      <button type="button" data-u="imperial">lb · ft</button>
+    </div>
+
+    <div class="grid">
+      <label class="f">Name <span class="opt">optional</span><input id="f-name" type="text" autocomplete="given-name" maxlength="30"></label>
+      <label class="f">Age<input id="f-age" type="number" inputmode="numeric" min="13" max="100" placeholder="30"></label>
+    </div>
+
+    <fieldset>
+      <legend>Body profile for the formulas</legend>
+      <div class="chips">
+        <label class="chip"><input type="radio" name="sex" value="female"><span>Female</span></label>
+        <label class="chip"><input type="radio" name="sex" value="male"><span>Male</span></label>
+        <label class="chip"><input type="radio" name="sex" value="other"><span>Intersex / prefer not to say</span></label>
+      </div>
+      <p class="hint">This is about metabolism, not identity. If you’ve been on hormone therapy for about a year or more, pick the profile that matches your current hormones. The third option uses a midpoint of both equations.</p>
+    </fieldset>
+
+    <div class="grid">
+      <div id="h-metric"><label class="f">Height (cm)<input id="f-hcm" type="number" inputmode="decimal" placeholder="165"></label></div>
+      <div id="h-imp" hidden>
+        <span class="lbl" style="font-weight:700;font-size:.92rem">Height</span>
+        <div class="row" style="flex-wrap:nowrap;margin-top:.3rem">
+          <input id="f-hft" type="number" inputmode="numeric" placeholder="5" aria-label="Feet"><span>ft</span>
+          <input id="f-hin" type="number" inputmode="decimal" placeholder="6" aria-label="Inches"><span>in</span>
+        </div>
+      </div>
+      <label class="f"><span>Weight (<span class="u-w">kg</span>)</span><input id="f-w" type="number" inputmode="decimal" placeholder="70"></label>
+      <label class="f"><span>Goal weight (<span class="u-w">kg</span>) <span class="opt">optional</span></span><input id="f-gw" type="number" inputmode="decimal"></label>
+    </div>
+
+    <label class="f" style="margin-bottom:1rem">How active are you?
+      <select id="f-act">
+        <option value="1.2">Mostly sitting, little exercise</option>
+        <option value="1.375" selected>Lightly active: 1–3 workouts a week or on your feet a bit</option>
+        <option value="1.55">Moderately active: 3–5 workouts a week</option>
+        <option value="1.725">Very active: 6–7 hard workouts or a physical job</option>
+        <option value="1.9">Athlete or heavy manual labour</option>
+      </select>
+    </label>
+
+    <fieldset>
+      <legend>Your goal</legend>
+      <div class="chips">
+        <label class="chip"><input type="radio" name="goal" value="lose"><span>Lose fat</span></label>
+        <label class="chip"><input type="radio" name="goal" value="maintain"><span>Maintain & eat better</span></label>
+        <label class="chip"><input type="radio" name="goal" value="gain"><span>Build muscle / gain</span></label>
+      </div>
+    </fieldset>
+
+    <fieldset id="pace-fs">
+      <legend>Pace</legend>
+      <div class="chips">
+        <label class="chip"><input type="radio" name="pace" value="gentle"><span>Gentle</span></label>
+        <label class="chip"><input type="radio" name="pace" value="steady"><span>Steady (recommended)</span></label>
+        <label class="chip"><input type="radio" name="pace" value="fast"><span>Faster</span></label>
+      </div>
+      <p class="hint">Fat loss is capped at about 1% of body weight a week to protect muscle, energy and hormones.</p>
+    </fieldset>
+
+    <label class="f" id="stage-wrap" style="margin-bottom:1rem">Life stage
+      <select id="f-stage">
+        <option value="none">None of these</option>
+        <option value="t1">Pregnant, first trimester</option>
+        <option value="t2">Pregnant, second trimester</option>
+        <option value="t3">Pregnant, third trimester</option>
+        <option value="bf">Breastfeeding</option>
+        <option value="meno">Perimenopause / menopause</option>
+      </select>
+    </label>
+
+    <div class="grid">
+      <label class="f">How you eat
+        <select id="f-pattern">
+          <option value="omni">Everything</option>
+          <option value="pesc">Pescatarian</option>
+          <option value="veg">Vegetarian (eggs & dairy ok)</option>
+          <option value="vegan">Vegan</option>
+        </select>
+      </label>
+      <label class="f">Diet style
+        <select id="f-style">
+          <option value="balanced">Balanced</option>
+          <option value="highprotein">High protein</option>
+          <option value="med">Mediterranean</option>
+          <option value="dash">DASH (heart & blood pressure)</option>
+          <option value="lowcarb">Lower carb</option>
+          <option value="keto">Keto</option>
+        </select>
+      </label>
+    </div>
+
+    <fieldset>
+      <legend>Avoid these foods</legend>
+      <div class="chips">
+        <label class="chip"><input type="checkbox" name="excl" value="dairy"><span>Dairy</span></label>
+        <label class="chip"><input type="checkbox" name="excl" value="gluten"><span>Gluten</span></label>
+        <label class="chip"><input type="checkbox" name="excl" value="nuts"><span>Nuts & peanuts</span></label>
+        <label class="chip"><input type="checkbox" name="excl" value="eggs"><span>Eggs</span></label>
+        <label class="chip"><input type="checkbox" name="excl" value="soy"><span>Soy</span></label>
+        <label class="chip"><input type="checkbox" name="excl" value="seafood"><span>Fish & seafood</span></label>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Health conditions <span class="opt">optional</span></legend>
+      <div class="chips">
+        <label class="chip"><input type="checkbox" name="cond" value="diabetes"><span>Type 2 diabetes / prediabetes</span></label>
+        <label class="chip"><input type="checkbox" name="cond" value="bp"><span>High blood pressure</span></label>
+        <label class="chip"><input type="checkbox" name="cond" value="chol"><span>High cholesterol</span></label>
+        <label class="chip"><input type="checkbox" name="cond" value="pcos"><span>PCOS</span></label>
+        <label class="chip"><input type="checkbox" name="cond" value="thyroid"><span>Underactive thyroid</span></label>
+        <label class="chip"><input type="checkbox" name="cond" value="ibs"><span>IBS</span></label>
+        <label class="chip"><input type="checkbox" name="cond" value="kidney"><span>Kidney disease</span></label>
+        <label class="chip"><input type="checkbox" name="cond" value="ed"><span>Eating disorder, past or present</span></label>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Meals a day</legend>
+      <div class="chips">
+        <label class="chip"><input type="radio" name="meals" value="3"><span>3</span></label>
+        <label class="chip"><input type="radio" name="meals" value="4"><span>4</span></label>
+        <label class="chip"><input type="radio" name="meals" value="5"><span>5</span></label>
+      </div>
+    </fieldset>
+
+    <div class="grid">
+      <label class="f">Wake up<input id="f-wake" type="time" value="07:00"></label>
+      <label class="f">Bedtime<input id="f-sleep" type="time" value="23:00"></label>
+      <label class="f">Workout time <span class="opt">optional</span><input id="f-wo" type="time"></label>
+    </div>
+
+    <details class="more">
+      <summary>Body measurements for more accuracy</summary>
+      <p class="hint" style="margin-bottom:.7rem">Measure at the navel (waist), below the larynx (neck) and widest point (hips). Or enter a body-fat % from a scan.</p>
+      <div class="grid">
+        <label class="f"><span>Waist (<span class="u-l">cm</span>)</span><input id="f-waist" type="number" inputmode="decimal"></label>
+        <label class="f"><span>Neck (<span class="u-l">cm</span>)</span><input id="f-neck" type="number" inputmode="decimal"></label>
+        <label class="f"><span>Hips (<span class="u-l">cm</span>)</span><input id="f-hip" type="number" inputmode="decimal"></label>
+        <label class="f">Body fat %<input id="f-bf" type="number" inputmode="decimal"></label>
+      </div>
+    </details>
+
+    <div class="note" style="margin-bottom:.8rem"><b>Built-in safety</b>Weight loss is capped at about 1% of body weight a week, calories never drop below safe minimums, and there’s no dieting for under‑18s, during pregnancy or breastfeeding, or at a low BMI. Your answers are saved only on this device. Plateful gives general guidance and doesn’t replace a doctor or registered dietitian.</div>
+    <button class="btn wide" type="submit">Build my plan</button>
+    <div class="err" id="f-err" role="alert"></div>
+  </form>
+
+  <div class="card" id="notif">
+    <h2>Reminders & notifications</h2>
+    <p class="small muted" id="n-status">Checking this device…</p>
+    <div class="row" style="margin-bottom:1rem">
+      <button class="btn" id="n-enable" type="button">Turn on notifications</button>
+      <button class="btn ghost" id="n-test" type="button">Send a test</button>
+    </div>
+    <div class="chips">
+      <label class="chip"><input type="checkbox" id="n-inapp"><span>Meal reminders while the app is open</span></label>
+      <label class="chip"><input type="checkbox" id="n-leave"><span>Nudge me if I close the app without logging</span></label>
+    </div>
+    <h3 style="margin-top:1.3rem">When the app is closed</h3>
+    <p class="small"><b>Easiest:</b> add meal, water and weigh-in reminders to your phone’s calendar. Works on every phone, no setup needed.</p>
+    <button class="btn ghost" id="n-ics" type="button">Add reminders to my calendar</button>
+    <details class="more" style="margin:1rem 0 0"><summary>Automatic push reminders from GitHub</summary>
+      <ol class="small steps">
+        <li>Turn on notifications above. On iPhone, open Plateful from its home-screen icon first.</li>
+        <li>Copy your device code and save it in GitHub as the secret <b>PUSH_SUBSCRIPTION</b>.</li>
+        <li>Copy your reminder schedule and paste it into <b>reminders.json</b> in your repository.</li>
+      </ol>
+      <div class="row">
+        <button class="btn sm" id="n-copysub" type="button">Copy my device code</button>
+        <button class="btn sm ghost" id="n-copysched" type="button">Copy reminder schedule</button>
+      </div>
+      <textarea class="code" id="n-out" readonly aria-label="Copied text" hidden></textarea>
+    </details>
+  </div>
+</section>
+
+<!-- PLAN -->
+<section id="v-plan" class="view"></section>
+<!-- MEALS -->
+<section id="v-meals" class="view"></section>
+<!-- LOG -->
+<section id="v-log" class="view"></section>
+<!-- PROGRESS -->
+<section id="v-progress" class="view"></section>
+
+<!-- LEARN -->
+<section id="v-learn" class="view">
+  <div class="card flat">
+    <h2>The how, when and why of eating</h2>
+    <p class="muted" style="margin:0">Short, evidence-based guidance written the way a dietitian would explain it.</p>
+  </div>
+  <div class="card">
+    <h3>Safety, privacy and limits</h3>
+    <ul style="padding-left:1.15rem;margin:.2rem 0 0">
+      <li>Fat loss is capped at about 1% of body weight a week to protect muscle, energy and hormones.</li>
+      <li>Calories never go below 1,200 kcal (female profile), 1,350 kcal (midpoint) or 1,500 kcal (male profile).</li>
+      <li>No weight-loss plans for under‑18s, during pregnancy or breastfeeding, or when BMI is already below 18.5.</li>
+      <li>If you share an eating-disorder history, Plateful hides all numbers and switches to nourishing mode.</li>
+      <li>Health conditions get extra guidance, but medication, kidney disease, diabetes and pregnancy need your care team.</li>
+      <li>Your profile, food log and weights stay in this browser on this device. Nothing is sent anywhere.</li>
+      <li>Plateful is a planning tool, not medical advice, and doesn’t replace a doctor or registered dietitian.</li>
+    </ul>
+  </div>
+  <div class="card learn">
+    <details open><summary>How your calorie target is worked out</summary><div class="body">
+      <p>Your body burns energy in three ways: keeping you alive at rest (BMR, about 60–70% of the day), moving and exercising, and digesting food (about 10%).</p>
+      <ul>
+        <li><b>BMR</b> uses the Mifflin‑St Jeor equation, the most accurate everyday formula. If you add body fat %, it’s blended with Katch‑McArdle, which uses your lean mass.</li>
+        <li><b>Daily burn (TDEE)</b> is BMR × your activity level.</li>
+        <li><b>Fat loss</b> needs a gap: roughly 7,700 kcal ≈ 1 kg of fat, so a 500 kcal daily gap ≈ 0.5 kg a week.</li>
+        <li>These are estimates with about ±10% error. Your real results over 2–3 weeks are the best guide, so adjust by 100–150 kcal if needed.</li>
+      </ul>
+    </div></details>
+    <details><summary>Why protein matters most</summary><div class="body">
+      <p>Protein keeps you full, protects muscle while losing fat, and builds it when training. Plateful aims for 1.4–2.0 g per kg of body weight depending on your goal.</p>
+      <ul>
+        <li>Spread it out: 20–40 g per meal, 3–5 times a day, works better than one big serving.</li>
+        <li>Good sources: eggs, Greek yogurt, paneer, cottage cheese, chicken, fish, tofu, tempeh, lentils, chickpeas, beans.</li>
+        <li>Plant eaters: combine legumes with grains over the day and aim about 10% higher.</li>
+      </ul>
+    </div></details>
+    <details><summary>Carbs, fibre and fats</summary><div class="body">
+      <ul>
+        <li><b>Carbs</b> fuel your brain and workouts. Choose whole grains, millets, oats, fruit, legumes and potatoes with skin over white flour, sugar and sweet drinks.</li>
+        <li><b>Fibre</b> (25–38 g a day) feeds gut bacteria, slows sugar spikes and helps fullness. Raise it slowly with plenty of water.</li>
+        <li><b>Fats</b> are needed for hormones and vitamins A, D, E and K. Favour olive or mustard oil, nuts, seeds, avocado and oily fish. Keep saturated fat under 10% of calories.</li>
+      </ul>
+    </div></details>
+    <details><summary>When to eat</summary><div class="body">
+      <ul>
+        <li><b>Consistency beats timing.</b> Regular meals keep hunger and blood sugar steady.</li>
+        <li>Eat within 1–2 hours of waking if mornings make you ravenous later. Skipping breakfast is fine if it suits you.</li>
+        <li>Finish your last meal 2–3 hours before bed for better sleep and digestion.</li>
+        <li><b>Workouts:</b> a carb + protein meal 1–3 hours before, and protein within a couple of hours after.</li>
+        <li>Intermittent fasting works only because it reduces how much you eat. It’s a tool, not magic.</li>
+      </ul>
+    </div></details>
+    <details><summary>The plate method (no counting)</summary><div class="body">
+      <p>Half your plate vegetables or salad, a quarter protein, a quarter whole-grain carbs, plus a thumb of healthy fat. Fruit or yogurt on the side. This alone covers most nutrition needs.</p>
+    </div></details>
+    <details><summary>Hunger, cravings and sleep</summary><div class="body">
+      <ul>
+        <li>Short sleep raises hunger hormones. Aim for 7–9 hours.</li>
+        <li>Protein, fibre and watery foods (soups, salads, fruit) give the most fullness per calorie.</li>
+        <li>No food is banned. An 80/20 approach makes a plan last.</li>
+        <li>Thirst feels like hunger. Drink a glass of water and wait 10 minutes.</li>
+      </ul>
+    </div></details>
+    <details><summary>Plateaus and the scale</summary><div class="body">
+      <ul>
+        <li>Daily weight swings 1–2 kg from water, salt, carbs and hormones. Weigh at the same time and watch the weekly average.</li>
+        <li>As you lose weight you burn less. Update your weight in Profile every 4–5 kg.</li>
+        <li>Stuck for 3+ weeks? Check portions honestly, add steps, or take a 1–2 week break at maintenance.</li>
+      </ul>
+    </div></details>
+    <details><summary>For women</summary><div class="body">
+      <ul>
+        <li>In the week before a period, metabolism rises slightly and cravings increase. Extra protein and fibre help; water weight is normal.</li>
+        <li>If you menstruate you need 18 mg iron a day: lentils, spinach, meat, fortified cereals, plus vitamin C for absorption.</li>
+        <li><b>Pregnancy and breastfeeding are not times to diet.</b> Plateful switches to nourishing mode and adds the extra energy you need.</li>
+        <li>PCOS: steady, lower-GI carbs, protein at every meal and strength training improve insulin sensitivity.</li>
+        <li>Menopause: protein, calcium, vitamin D and strength training protect muscle and bone.</li>
+        <li>Missed periods while dieting are a sign you are eating too little. See a doctor.</li>
+      </ul>
+    </div></details>
+    <details><summary>For men</summary><div class="body">
+      <ul>
+        <li>More muscle usually means higher needs. Very low targets cost muscle and testosterone.</li>
+        <li>Waist over 94 cm (or 90 cm for South Asian men) signals rising heart and diabetes risk.</li>
+        <li>Alcohol adds easy calories (a pint of beer ≈ 200 kcal) and lowers protein synthesis.</li>
+      </ul>
+    </div></details>
+    <details><summary>For trans and non-binary people</summary><div class="body">
+      <p>Metabolism follows hormones and muscle mass more than sex at birth. After roughly 6–12 months on hormone therapy, choose the profile that matches your current hormones, or the midpoint option while things change. Adding body fat % gives the most accurate result. Work with your care team, as some therapies affect iron, bone and blood lipids.</p>
+    </div></details>
+    <details><summary>Older adults and teens</summary><div class="body">
+      <ul>
+        <li>Over 65: protein needs go up (1.2 g/kg or more), as do vitamin D, calcium and B12. Gentle deficits only.</li>
+        <li>Under 18: growing bodies need energy. Plateful won’t set a weight-loss deficit for teens; talk to a doctor or dietitian.</li>
+      </ul>
+    </div></details>
+    <details><summary>Common myths</summary><div class="body">
+      <ul>
+        <li><b>“Carbs at night make you fat.”</b> Total daily intake matters, not the clock.</li>
+        <li><b>“Detox teas cleanse you.”</b> Your liver and kidneys do that. Most detox teas are laxatives.</li>
+        <li><b>“You can burn belly fat with crunches.”</b> You can’t choose where fat comes off.</li>
+        <li><b>“Eating less always means losing more.”</b> Very low intakes cost muscle and are hard to stick to.</li>
+      </ul>
+    </div></details>
+    <details><summary>When to see a dietitian or doctor</summary><div class="body">
+      <p>See a registered dietitian (RD/RDN) or your doctor if you have diabetes on medication (especially insulin), kidney or liver disease, are pregnant, take weight-loss medication, are under 18, or if food, weight or your body is causing you distress. Plateful is a planning tool, not medical care.</p>
+    </div></details>
+  </div>
+</section>
+
+<p class="foot">Plateful gives general nutrition guidance, not medical advice. Your data stays on this device. <span id="ver"></span></p>
+</main>
+
+<nav class="tabs" aria-label="Sections">
+  <div class="tabs-in">
+    <button class="tab" data-v="profile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/></svg>Profile</button>
+    <button class="tab" data-v="plan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 3v9l6.5 6"/></svg>Plan</button>
+    <button class="tab" data-v="meals"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 3v8a2 2 0 0 0 2 2v8M9 3v8a2 2 0 0 1-2 2M7 3v6"/><path d="M17 21V3c-2 1-3 4-3 8h3"/></svg>Meals</button>
+    <button class="tab" data-v="log"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Log</button>
+    <button class="tab" data-v="progress"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 20h18"/><path d="M5 16l4-5 4 3 6-8"/></svg>Progress</button>
+    <button class="tab" data-v="learn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 5c3-1 6-1 9 1 3-2 6-2 9-1v14c-3-1-6-1-9 1-3-2-6-2-9-1z"/><path d="M12 6v14"/></svg>Learn</button>
+  </div>
+</nav>
+
+<script>
+(function(){
+"use strict";
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const LB=0.45359237;
+const store={
+  get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},
+  set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const r0=n=>Math.round(n), r5=n=>Math.round(n/5)*5, r10=n=>Math.round(n/10)*10;
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const fmt=n=>Math.round(n).toLocaleString();
+function dkey(d){const z=new Date(d.getTime()-d.getTimezoneOffset()*60000);return z.toISOString().slice(0,10)}
+function niceDate(k){const d=new Date(k+'T12:00:00');return d.toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'})}
+
+/* ---------- Data ---------- */
+// [name, slots, diet, allergens, kcal, p, c, f, fibre, ingredients]
+const RECIPES=[
+ ['Greek yogurt berry bowl','b','veg','dairy,nuts',389,28,43,13,6,'Greek yogurt (2%)|200|g;Mixed berries|100|g;Rolled oats|30|g;Walnuts|10|g'],
+ ['Veggie egg scramble on toast','b','veg','eggs,gluten',373,26,20,22,4,'Eggs|3|pc;Spinach|60|g;Whole-grain toast|40|g;Olive oil|5|ml'],
+ ['Masala tofu scramble','b','vegan','soy,gluten',473,40,33,24,7,'Firm tofu|200|g;Peppers|80|g;Onion|40|g;Olive oil|5|ml;Whole-grain toast|40|g'],
+ ['Peanut butter overnight oats','b','vegan','soy,nuts',491,21,60,20,12,'Rolled oats|50|g;Soy milk|200|ml;Chia seeds|15|g;Banana|60|g;Peanut butter|15|g'],
+ ['Vegetable poha with curd','b','veg','dairy,nuts',465,14,63,18,5,'Flattened rice (poha)|60|g;Green peas|40|g;Onion|40|g;Peanuts|15|g;Oil|7|ml;Curd|100|g'],
+ ['Moong dal chilla with paneer','b','veg','dairy',447,23,42,20,11,'Moong dal (dry)|60|g;Paneer|50|g;Onion & tomato|60|g;Oil|7|ml;Mint chutney|20|g'],
+ ['Idli with sambar','b','vegan','',375,12,58,11,6,'Idli|3|pc;Sambar|200|g;Coconut chutney|30|g'],
+ ['Smoked salmon avocado toast','b','pesc','gluten,seafood',362,23,38,13,8,'Whole-grain toast|80|g;Smoked salmon|70|g;Avocado|50|g'],
+ ['Cheese & spinach omelette','b','veg','eggs,dairy',377,27,3,29,1,'Eggs|3|pc;Cheddar|25|g;Spinach|50|g;Butter|7|g'],
+ ['Coconut chia pudding','b,s','vegan','nuts',451,10,25,37,14,'Chia seeds|30|g;Coconut milk|100|ml;Almonds|15|g;Berries|50|g'],
+ ['Cottage cheese fruit plate','b,s','veg','dairy',341,27,24,16,3,'Cottage cheese|200|g;Pineapple or apple|120|g;Pumpkin seeds|15|g'],
+ ['Grilled chicken quinoa bowl','m','omni','',543,49,44,18,8,'Chicken breast (cooked)|130|g;Quinoa (cooked)|150|g;Roasted vegetables|150|g;Olive oil|10|ml'],
+ ['Dal tadka, brown rice & salad','m','vegan','',538,21,83,12,14,'Toor dal (cooked)|250|g;Oil or ghee|7|ml;Brown rice (cooked)|150|g;Salad|100|g'],
+ ['Paneer tikka with roti','m','veg','dairy,gluten',563,28,50,26,7,'Paneer|100|g;Yogurt marinade|30|g;Whole-wheat roti|2|pc;Salad|100|g'],
+ ['Home-style chicken curry & rice','m','omni','',547,37,55,19,3,'Chicken thigh|130|g;Onion-tomato gravy|150|g;Oil|7|ml;Basmati rice (cooked)|150|g'],
+ ['Salmon, sweet potato & broccoli','m','pesc','seafood',527,35,48,22,9,'Salmon|130|g;Sweet potato|200|g;Broccoli|120|g;Olive oil|5|ml'],
+ ['Chickpea spinach curry & rice','m','vegan','',579,24,89,15,18,'Chickpeas (cooked)|200|g;Spinach & tomato|150|g;Light coconut milk|50|ml;Oil|5|ml;Brown rice (cooked)|120|g'],
+ ['Beef & vegetable stir-fry noodles','m','omni','soy,gluten',515,41,46,18,5,'Lean beef|120|g;Mixed vegetables|200|g;Soba noodles (cooked)|150|g;Soy sauce & sesame oil|5|ml'],
+ ['Tofu stir-fry with brown rice','m','vegan','soy',555,38,53,23,8,'Firm tofu|180|g;Mixed vegetables|200|g;Brown rice (cooked)|150|g;Sesame oil & soy|7|ml'],
+ ['Mediterranean lentil & feta salad','m','veg','dairy',479,25,48,20,17,'Lentils (cooked)|200|g;Cucumber & tomato|150|g;Feta|40|g;Olive oil|10|ml;Olives|20|g'],
+ ['Tuna salad wrap','m','pesc','gluten,seafood,dairy',345,37,34,6,5,'Whole-wheat tortilla|60|g;Tuna in water|120|g;Greek yogurt|30|g;Lettuce & tomato|80|g'],
+ ['Chicken Caesar-style salad','m','omni','dairy,eggs',553,59,4,31,3,'Chicken breast|150|g;Romaine|120|g;Parmesan|20|g;Olive-oil dressing|15|ml;Boiled egg|1|pc'],
+ ['Butter-seared salmon & greens','m','pesc','dairy,seafood',504,37,11,35,7,'Salmon|150|g;Asparagus or zucchini|200|g;Butter|10|g;Avocado|50|g'],
+ ['Tofu coconut vegetable curry','m','vegan','soy',488,40,17,33,6,'Firm tofu|200|g;Cauliflower & spinach|200|g;Coconut milk|80|ml'],
+ ['Rajma chawal','m','vegan','',551,22,96,8,15,'Kidney beans (cooked)|200|g;Onion-tomato gravy|120|g;Oil|7|ml;Rice (cooked)|150|g'],
+ ['Egg curry with roti','m','veg','eggs,gluten',519,27,51,21,7,'Eggs|3|pc;Curry gravy|150|g;Oil|5|ml;Whole-wheat roti|2|pc'],
+ ['Black bean burrito bowl','m','vegan','',470,16,79,9,18,'Black beans (cooked)|150|g;Brown rice (cooked)|120|g;Corn salsa|80|g;Avocado|50|g;Lettuce|40|g'],
+ ['Chicken vegetable soup & bread','m','omni','gluten',355,39,35,5,8,'Chicken breast|100|g;Vegetables & broth|300|g;Whole-grain bread|40|g'],
+ ['Garlic prawn zucchini noodles','m','pesc','seafood,dairy',385,42,8,21,3,'Prawns|150|g;Zucchini|250|g;Olive oil|15|ml;Parmesan|15|g'],
+ ['Quinoa chickpea tahini bowl','m','vegan','',530,22,80,14,17,'Quinoa (cooked)|180|g;Chickpeas (cooked)|100|g;Roasted vegetables|150|g;Tahini|15|g'],
+ ['Apple with peanut butter','s','vegan','nuts',196,5,25,10,5,'Apple|150|g;Peanut butter|20|g'],
+ ['Roasted chana','s','vegan','',150,8,24,3,7,'Roasted chickpeas|40|g'],
+ ['Greek yogurt & honey','s','veg','dairy',146,17,13,3,0,'Greek yogurt|170|g;Honey|7|g'],
+ ['Boiled eggs & cucumber','s','veg','eggs',158,13,4,10,1,'Eggs|2|pc;Cucumber|100|g'],
+ ['Handful of mixed nuts','s','vegan','nuts',180,5,6,16,3,'Mixed nuts|30|g'],
+ ['Hummus & veggie sticks','s','vegan','',135,5,17,6,6,'Hummus|60|g;Carrot & cucumber|120|g'],
+ ['Protein shake & banana','s','veg','dairy',309,32,36,5,3,'Whey protein|30|g;Milk|200|ml;Banana|100|g'],
+ ['Steamed edamame','s','vegan','soy',121,12,9,5,5,'Edamame (shelled)|100|g'],
+ ['Cheese & almonds','s','veg','dairy,nuts',207,10,3,18,2,'Cheddar|30|g;Almonds|15|g'],
+ ['Fruit & pumpkin seeds','s','vegan','',147,5,23,5,4,'Papaya or orange|200|g;Pumpkin seeds|10|g']
+].map(a=>({n:a[0],slots:a[1].split(','),diet:a[2],al:a[3]?a[3].split(','):[],kcal:a[4],p:a[5],c:a[6],f:a[7],fib:a[8],
+  ing:a[9].split(';').map(s=>{const x=s.split('|');return{n:x[0],q:+x[1],u:x[2]}})}));
+
+// basic foods for logging: [name, serving, kcal, p, c, f, fibre]
+const FOODS=[
+ ['Rice, cooked','1 cup (160 g)',205,4,45,0,1],['Brown rice, cooked','1 cup (160 g)',218,5,46,2,4],
+ ['Roti / chapati','1 medium',100,4,20,1,3],['Whole-grain bread','1 slice',100,5,17,2,3],
+ ['Oats, dry','40 g',156,5,27,3,4],['Pasta, cooked','1 cup (140 g)',220,8,43,1,3],
+ ['Potato, boiled','1 medium (170 g)',145,3,33,0,3],['Egg','1 large',72,6,0,5,0],
+ ['Chicken breast, cooked','100 g',165,31,0,4,0],['Salmon, cooked','100 g',208,22,0,13,0],
+ ['Paneer','50 g',160,9,2,13,0],['Tofu, firm','100 g',144,17,3,9,1],
+ ['Dal, cooked','1 bowl (200 g)',230,14,36,3,8],['Chickpeas, cooked','100 g',164,9,27,3,8],
+ ['Milk (toned / 2%)','250 ml',125,8,12,5,0],['Greek yogurt (2%)','170 g',125,17,7,3,0],
+ ['Curd / plain yogurt','100 g',61,4,5,3,0],['Cheese','1 slice (20 g)',80,5,0,7,0],
+ ['Banana','1 medium',105,1,27,0,3],['Apple','1 medium',95,0,25,0,4],
+ ['Orange','1 medium',62,1,15,0,3],['Mixed salad','1 bowl',35,2,7,0,3],
+ ['Almonds','28 g',164,6,6,14,4],['Peanut butter','1 tbsp',95,4,3,8,1],
+ ['Olive oil / ghee','1 tbsp',120,0,0,14,0],['Avocado','½ fruit',120,1,6,11,5],
+ ['Tea with milk & sugar','1 cup',70,2,10,2,0],['Coffee, black','1 cup',2,0,0,0,0],
+ ['Soft drink','330 ml can',139,0,35,0,0],['Fruit juice','250 ml',115,1,27,0,0],
+ ['Pizza','1 slice',285,12,36,10,2],['Burger','1 regular',500,25,40,26,2],
+ ['Samosa','1 piece',260,4,24,17,2],['Chicken biryani','1 plate (350 g)',500,22,60,18,3],
+ ['French fries','medium',365,4,48,17,4],['Chocolate','25 g',135,2,15,8,2],
+ ['Biscuits / cookies','2 pieces',140,2,20,6,1],['Beer','330 ml',150,1,13,0,0],
+ ['Wine','150 ml glass',125,0,4,0,0],['Whey protein','1 scoop (30 g)',120,24,3,2,0]
+].map(a=>({n:a[0],srv:a[1],kcal:a[2],p:a[3],c:a[4],f:a[5],fib:a[6]}));
+const DB=FOODS.concat(RECIPES.map(r=>({n:r.n,srv:'1 serving',kcal:r.kcal,p:r.p,c:r.c,f:r.f,fib:r.fib})));
+
+/* ---------- State ---------- */
+let profile=store.get('pf_profile',null);
+let logs=store.get('pf_logs',{});
+let weights=store.get('pf_weights',[]);
+let seed=store.get('pf_seed',Date.now()%100000);
+let units=(profile&&profile.units)||'metric';
+let logDay=dkey(new Date());
+
+/* ---------- Calculations ---------- */
+function navyBF(sex,h,waist,neck,hip){
+  const L=Math.log10;
+  const m=(waist>neck)?495/(1.0324-0.19077*L(waist-neck)+0.15456*L(h))-450:null;
+  const f=(hip&&waist+hip>neck)?495/(1.29579-0.35004*L(waist+hip-neck)+0.221*L(h))-450:null;
+  let v=null;
+  if(sex==='male')v=m; else if(sex==='female')v=f; else v=(m!=null&&f!=null)?(m+f)/2:m;
+  return v==null||!isFinite(v)?null:clamp(v,3,60);
+}
+function toMin(t,def){if(!t)return def;const[a,b]=t.split(':').map(Number);return a*60+b}
+function toHM(m){m=((m%1440)+1440)%1440;const d=new Date(2000,0,1,Math.floor(m/60),m%60);return d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}
+
+function compute(p){
+  const notes=[];
+  const hM=p.heightCm/100, h2=hM*hM, w=p.weightKg, a=p.age;
+  const bmi=w/h2;
+  const preg=['t1','t2','t3','bf'].includes(p.stage);
+  const minor=a<18, ed=p.cond.includes('ed'), kidney=p.cond.includes('kidney'), diab=p.cond.includes('diabetes');
+  const sexC=p.sex==='male'?5:p.sex==='female'?-161:-78;
+  const mif=10*w+6.25*p.heightCm-5*a+sexC;
+  let bf=null,bfSrc='';
+  if(p.bodyFat>0){bf=clamp(p.bodyFat,3,60);bfSrc='you entered'}
+  else if(p.waist&&p.neck){bf=navyBF(p.sex,p.heightCm,p.waist,p.neck,p.hip);bfSrc='US Navy tape method'}
+  let bmr=mif,bmrSrc='Mifflin‑St Jeor';
+  if(bf){const lbm=w*(1-bf/100);bmr=(mif+370+21.6*lbm)/2;bmrSrc='Mifflin‑St Jeor blended with Katch‑McArdle'}
+  const tdee=bmr*p.activity;
+
+  let goal=p.goal;
+  if(ed){goal='maintain';notes.push(['', 'Nourishing mode is on','Because you shared an eating-disorder history, Plateful hides calorie and macro numbers and won’t set a deficit. Your meals are built for balance and regular eating. A dietitian who specialises in eating disorders can tailor this safely with you.'])}
+  if(minor&&goal==='lose'){goal='maintain';notes.push(['warn','No deficit for under‑18s','Growing bodies need steady energy, so this plan is set to maintenance. Talk to your doctor or a dietitian before changing your weight.'])}
+  if(preg&&goal==='lose'){goal='maintain';notes.push(['warn','No dieting during pregnancy or breastfeeding','Your plan adds the extra energy and nutrients you and your baby need. Follow your midwife or doctor on weight gain.'])}
+  if(bmi<18.5&&goal==='lose'){goal='maintain';notes.push(['danger','Your BMI is already under 18.5','Losing more weight could harm your health, so the plan is set to maintenance. Please speak with a doctor if you’re trying to lose weight.'])}
+
+  let target=tdee, rate=0;
+  if(goal==='lose'){
+    rate={gentle:.25,steady:.5,fast:.75}[p.pace]||.5;
+    if(rate>w*.01){rate=w*.01}
+    let def=rate*7700/7;
+    if(def>tdee*.25){def=tdee*.25}
+    target=tdee-def;
+  }else if(goal==='gain'){
+    target=tdee+({gentle:150,steady:250,fast:400}[p.pace]||250);
+  }
+  if(preg){target=tdee+({t1:0,t2:340,t3:450,bf:330}[p.stage])}
+  const floor=p.sex==='male'?1500:p.sex==='female'?1200:1350;
+  if(goal==='lose'&&target<floor){target=floor;notes.push(['warn','Target held at a safe minimum',`We don’t go below ${fmt(floor)} kcal without medical supervision, so progress will be a little slower. Adding daily steps is the easiest way to speed it up.`])}
+  target=r10(target);
+  const weekly=(goal==='lose'||goal==='gain')?(target-tdee)*7/7700:0;
+
+  // protein
+  const refW=bmi>27?25*h2+(w-25*h2)*.25:w;
+  let gkg=goal==='maintain'?1.4:1.8;
+  if(p.style==='highprotein')gkg+=.3;
+  if(a>=65)gkg=Math.max(gkg,1.2);
+  if(preg)gkg=Math.max(gkg,1.3);
+  if(p.pattern==='vegan')gkg+=.1;
+  gkg=Math.min(gkg,2.3);
+  if(kidney){gkg=.8;notes.push(['warn','Kidney disease: protein kept moderate','Protein is set to 0.8 g/kg. Your kidney team may want it lower or higher, and may limit potassium and phosphorus, so check with them.'])}
+  let pro=r5(refW*gkg);
+  // fat & carbs by style
+  let fatPct={balanced:.30,highprotein:.30,med:.35,dash:.27,lowcarb:0,keto:0}[p.style];
+  let carb,fat;
+  if(p.style==='keto'){carb=30;fat=(target-pro*4-carb*4)/9}
+  else if(p.style==='lowcarb'){carb=target*.25/4;fat=(target-pro*4-carb*4)/9}
+  else{fat=target*fatPct/9;carb=(target-pro*4-fat*9)/4;
+    if(diab&&carb*4/target>.40){carb=target*.40/4;fat=(target-pro*4-carb*4)/9}}
+  if(p.style!=='keto'&&carb<100&&p.style!=='lowcarb'){carb=100;pro=r5((target-fat*9-carb*4)/4)}
+  if(fat<target*.2/9){fat=target*.2/9;carb=Math.max(20,(target-pro*4-fat*9)/4)}
+  carb=r5(carb);fat=r5(fat);
+  const fib=clamp(r0(target/1000*14),21,38);
+  let water=35*w+(p.activity>=1.55?500:0)+(p.stage==='bf'?700:preg?300:0);
+  water=Math.min(4500,r5(water/10)*10);
+  const sodium=(p.cond.includes('bp')||p.style==='dash')?1500:2300;
+  const sugar=r5(Math.min(target*.1/4,50));
+  const satFat=r0(target*(p.cond.includes('chol')?.06:.10)/9);
+
+  // micronutrients
+  const F=p.sex==='female',M=p.sex==='male',O=p.sex==='other';
+  const micros=[];
+  micros.push(['Iron', preg&&p.stage!=='bf'?'27 mg':p.stage==='bf'?'9 mg':(F&&a<=50&&p.stage!=='meno')?'18 mg':O?'8–18 mg':'8 mg', p.pattern==='vegan'||p.pattern==='veg'?'Plant iron absorbs less: pair lentils and greens with vitamin C, and keep tea away from meals.':'Lentils, spinach, red meat, fortified cereals.']);
+  micros.push(['Calcium',(a<19)?'1,300 mg':((F||O)&&a>50)||a>70?'1,200 mg':'1,000 mg','Dairy, fortified plant milk, tofu set with calcium, ragi, sesame.']);
+  micros.push(['Vitamin D',a>70?'800 IU (20 µg)':'600 IU (15 µg)','Hard to get from food; many people need a supplement in winter. Ask for a blood test.']);
+  micros.push(['Vitamin B12',p.stage==='bf'?'2.8 µg':preg?'2.6 µg':'2.4 µg',p.pattern==='vegan'?'Essential to supplement on a vegan diet.':a>50?'Absorption drops with age; fortified foods help.':'Meat, fish, eggs, dairy.']);
+  micros.push(['Folate',preg&&p.stage!=='bf'?'600 µg':p.stage==='bf'?'500 µg':'400 µg',(F||O)&&a<50&&!preg?'If you could become pregnant, a 400 µg folic acid supplement is advised.':'Leafy greens, beans, citrus.']);
+  micros.push(['Iodine',preg&&p.stage!=='bf'?'220 µg':p.stage==='bf'?'290 µg':'150 µg','Iodised salt, dairy, seafood.']);
+  micros.push(['Magnesium',M?(a>30?'420 mg':'400 mg'):F?(a>30?'320 mg':'310 mg'):'310–420 mg','Nuts, seeds, whole grains, beans.']);
+  micros.push(['Potassium',M?'3,400 mg':F?'2,600 mg':'2,600–3,400 mg',kidney?'Your kidney team may limit this.':'Fruit, vegetables, beans, potatoes, yogurt.']);
+  micros.push(['Omega‑3','250–500 mg EPA+DHA',p.pattern==='vegan'||p.pattern==='veg'?'Algae oil supplement; walnuts, flax and chia give ALA.':'Oily fish twice a week.']);
+
+  // condition tips
+  const tips=[];
+  if(diab)tips.push(['Blood sugar','Carbs are capped near 40% and spread evenly across meals. Pick lower-GI carbs (dal, oats, millets, whole grains), eat vegetables and protein first, and walk 10 minutes after meals. If you use insulin or sulfonylureas, ask your doctor before cutting carbs, as hypos can happen.']);
+  if(p.cond.includes('bp'))tips.push(['Blood pressure',`Sodium target is ${fmt(sodium)} mg. Go easy on pickles, papad, packaged snacks, sauces and restaurant food; eat more potassium-rich fruit and vegetables (unless told otherwise).`]);
+  if(p.cond.includes('chol'))tips.push(['Cholesterol',`Saturated fat kept under about ${satFat} g. Add oats, barley and beans (soluble fibre), nuts, and oily fish or flax; limit fried food, ghee, butter, fatty meat and pastries.`]);
+  if(p.cond.includes('pcos'))tips.push(['PCOS','Protein at every meal, steady lower-GI carbs and regular strength training improve insulin sensitivity. Even 5% weight loss can help cycles if weight loss is your goal.']);
+  if(p.cond.includes('thyroid'))tips.push(['Thyroid','Take levothyroxine on an empty stomach and keep calcium, iron, soy and coffee 4 hours apart from it. Normal amounts of cooked cabbage-family vegetables are fine.']);
+  if(p.cond.includes('ibs'))tips.push(['IBS','Raise fibre slowly, eat regular smaller meals and note trigger foods. A low-FODMAP trial is best done with a dietitian.']);
+  if(p.stage==='meno')tips.push(['Menopause','Protein spread over the day, calcium, vitamin D and strength training help protect muscle and bone. Soy foods may ease hot flushes for some.']);
+  if(preg)tips.push(['Pregnancy food safety','Avoid alcohol, raw or undercooked meat, eggs and fish, unpasteurised dairy, high-mercury fish, and limit caffeine to 200 mg a day.']);
+
+  // meal schedule
+  const n=p.meals||3;
+  const wake=toMin(p.wake,420); let sleep=toMin(p.sleep,1380); if(sleep<=wake)sleep+=1440;
+  const first=wake+45, last=Math.max(first+180,sleep-150);
+  const names={3:['Breakfast','Lunch','Dinner'],4:['Breakfast','Lunch','Snack','Dinner'],5:['Breakfast','Snack','Lunch','Snack','Dinner']}[n];
+  const split={3:[.30,.35,.35],4:[.25,.35,.10,.30],5:[.22,.10,.30,.10,.28]}[n];
+  const slotKey={Breakfast:'b',Lunch:'m',Dinner:'m',Snack:'s'};
+  const wo=p.workout?toMin(p.workout,null):null;
+  const sched=names.map((nm,i)=>{
+    const t=r5(first+(last-first)*i/(n-1));
+    let tag='';
+    if(wo!=null){let wm=wo; if(wm<wake)wm+=1440; const d=wm-t; if(d>=60&&d<=180)tag='Pre-workout fuel: carbs + some protein'; else if(d<0&&d>=-150)tag='Post-workout: prioritise protein';}
+    return{name:nm,key:slotKey[nm],time:t,kcal:target*split[i],pro:pro*split[i],carb:carb*split[i],fat:fat*split[i],tag};
+  });
+
+  return{bmi,bf,bfSrc,bmr,bmrSrc,tdee,target,goal,rate,weekly,pro,carb,fat,fib,water,sodium,sugar,satFat,micros,tips,notes,sched,refW,gkg,ed,preg,minor,floor};
+}
+
+/* ---------- Meal generator ---------- */
+function rng(s){return function(){s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const DIET_OK={omni:['omni','pesc','veg','vegan'],pesc:['pesc','veg','vegan'],veg:['veg','vegan'],vegan:['vegan']};
+function styleOk(r,style){
+  if(style==='keto')return (r.c-r.fib)<=12;
+  if(style==='lowcarb')return r.c*4/r.kcal<=.32;
+  return true;
+}
+function buildDay(p,c){
+  const R=rng(seed*7919+13), used=new Set(); let relaxed=false;
+  return c.sched.map(sl=>{
+    const base=RECIPES.filter(r=>DIET_OK[p.pattern].includes(r.diet)&&!r.al.some(x=>p.excl.includes(x))&&!used.has(r.n));
+    let cands=base.filter(r=>r.slots.includes(sl.key)&&styleOk(r,p.style));
+    if(!cands.length){cands=base.filter(r=>r.slots.includes(sl.key));if(cands.length)relaxed=true}
+    if(!cands.length){cands=base.filter(r=>styleOk(r,p.style));if(cands.length)relaxed=true}
+    if(!cands.length)return{slot:sl,r:null};
+    const scored=cands.map(r=>{
+      const m=Math.round(clamp(sl.kcal/r.kcal,.6,2)*20)/20;
+      const e=Math.abs(r.p*m-sl.pro)/sl.pro*1.6+Math.abs(r.f*m-sl.fat)/Math.max(sl.fat,5)+Math.abs(r.c*m-sl.carb)/Math.max(sl.carb,5)*.7+Math.abs(r.kcal*m-sl.kcal)/sl.kcal;
+      return{r,m,e:e+R()*.35};
+    }).sort((x,y)=>x.e-y.e);
+    const top=scored.slice(0,Math.min(3,scored.length));
+    const ch=top[Math.floor(R()*top.length)];
+    const r=ch.r,m=ch.m; used.add(r.n);
+    return{slot:sl,r,m};
+  }).concat([{relaxed}]);
+}
+function topUp(p){
+  const o=[];const ok=a=>!p.excl.includes(a);
+  if(p.pattern!=='vegan'&&ok('dairy'))o.push('Greek yogurt 170 g (17 g)','paneer or cottage cheese 100 g (18–22 g)');
+  if(p.pattern!=='vegan'&&ok('eggs'))o.push('2 boiled eggs (12 g)');
+  if(ok('soy'))o.push('tofu 100 g (17 g)','edamame 100 g (12 g)');
+  if(p.pattern==='omni')o.push('chicken breast 100 g (31 g)');
+  if((p.pattern==='omni'||p.pattern==='pesc')&&ok('seafood'))o.push('tuna 100 g (25 g)');
+  o.push('roasted chana 40 g (8 g)','an extra ½ cup dal or lentils (9 g)');
+  return 'Easy add-ons: '+o.slice(0,4).join(', ')+'.';
+}
+function scaleIng(i,m){
+  if(i.u==='pc'){return Math.max(1,Math.round(i.q*m))+'×'}
+  return Math.max(5,r5(i.q*m))+' '+i.u;
+}
+
+/* ---------- Rendering helpers ---------- */
+function plateSVG(c){
+  const R=80,C=2*Math.PI*R,tot=c.pro*4+c.carb*4+c.fat*9;
+  const parts=[[c.pro*4/tot,'var(--pro)'],[c.carb*4/tot,'var(--carb)'],[c.fat*9/tot,'var(--fat)']];
+  let off=0,arcs='';
+  parts.forEach(([f,col])=>{const len=Math.max(0,f*C-4);arcs+=`<circle class="seg-arc" cx="100" cy="100" r="${R}" fill="none" stroke="${col}" stroke-width="22" stroke-linecap="butt" stroke-dasharray="${len} ${C}" stroke-dashoffset="${-off}" transform="rotate(-90 100 100)"/>`;off+=f*C});
+  return `<svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="96" fill="var(--surface2)"/><circle cx="100" cy="100" r="${R}" fill="none" stroke="var(--line)" stroke-width="22"/>${arcs}<circle cx="100" cy="100" r="62" fill="var(--surface)"/></svg>`;
+}
+function ring(val,goal,col,label,unit){
+  const R=34,C=2*Math.PI*R,f=goal?Math.min(1,val/goal):0,over=goal&&val>goal*1.05;
+  return `<div class="ring"><svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="${R}" fill="none" stroke="var(--surface2)" stroke-width="8"/><circle cx="40" cy="40" r="${R}" fill="none" stroke="${over?'var(--danger)':col}" stroke-width="8" stroke-linecap="round" stroke-dasharray="${f*C} ${C}" transform="rotate(-90 40 40)"/></svg><div class="rv"><b>${fmt(val)}</b><span class="muted num">/ ${fmt(goal)}${unit}</span></div><div class="rl">${label}</div></div>`;
+}
+function noteHTML(n){return `<div class="note ${n[0]}"><b>${esc(n[1])}</b>${esc(n[2])}</div>`}
+function needProfile(){return `<div class="card empty"><h2>Start with your profile</h2><p>Tell Plateful about your body, goal and food choices to get your plan.</p><button class="btn" data-go="profile">Set up profile</button></div>`}
+function wDisp(kg){return units==='metric'?(Math.round(kg*10)/10)+' kg':(Math.round(kg/LB*10)/10)+' lb'}
+
+/* ---------- PLAN view ---------- */
+function renderPlan(){
+  const el=$('#v-plan');
+  if(!profile){el.innerHTML=needProfile();return}
+  const p=profile,c=compute(p);
+  document.body.classList.toggle('nonum',c.ed);
+  const bmiCat=c.bmi<18.5?'Underweight':c.bmi<25?'Healthy range':c.bmi<30?'Overweight':'Obesity range';
+  const goalTxt={lose:'Fat loss',maintain:'Maintenance',gain:'Muscle gain'}[c.goal]+(c.preg?' · nourishing pregnancy/breastfeeding':'');
+  let eta='';
+  if(c.goal==='lose'&&p.goalKg&&p.goalKg<p.weightKg&&c.weekly<0){
+    const wks=(p.weightKg-p.goalKg)/(-c.weekly);const d=new Date(Date.now()+wks*7*864e5);
+    eta=`<div class="stat num"><div class="k">Reach goal around</div><div class="v">${d.toLocaleDateString(undefined,{month:'short',year:'numeric'})}</div><div class="d muted">${Math.round(wks)} weeks at ${wDisp(-c.weekly)}/week</div></div>`;
+  }
+  const goalBMI=p.goalKg?p.goalKg/((p.heightCm/100)**2):null;
+  const goalNote=goalBMI&&goalBMI<18.5?noteHTML(['warn','Your goal weight is quite low',`It would put your BMI at ${goalBMI.toFixed(1)}, below the healthy range. Consider a goal of at least ${wDisp(18.5*(p.heightCm/100)**2)}.`]):'';
+  const whtr=p.waist?p.waist/p.heightCm:null;
+  const pk=c.pro*4,ck=c.carb*4,fk=c.fat*9,tk=pk+ck+fk;
+
+  el.innerHTML=`
+  ${c.notes.map(noteHTML).join('')}${goalNote}
+  <div class="card">
+    <div class="row" style="margin-bottom:.8rem"><h2 style="margin:0">${p.name?esc(p.name)+'’s':'Your'} daily plan</h2><span class="spacer"></span><span class="pill">${esc(goalTxt)}</span></div>
+    <div class="hero num">
+      <div class="plate">${plateSVG(c)}<div class="ctr"><div class="kcal">${fmt(c.target)}</div><div class="unit">kcal a day</div></div></div>
+      <div class="macros">
+        <div class="mac"><i class="dot" style="background:var(--pro)"></i><div><div class="g">${c.pro} g protein</div><div class="pc">${(c.pro/p.weightKg).toFixed(1)} g per kg · ${r0(pk/tk*100)}%</div></div></div>
+        <div class="mac"><i class="dot" style="background:var(--carb)"></i><div><div class="g">${c.carb} g carbs</div><div class="pc">${r0(ck/tk*100)}% · fibre ${c.fib} g+</div></div></div>
+        <div class="mac"><i class="dot" style="background:var(--fat)"></i><div><div class="g">${c.fat} g fat</div><div class="pc">${r0(fk/tk*100)}% · saturated under ${c.satFat} g</div></div></div>
+        <p class="small muted" style="margin:.2rem 0 0">${c.goal==='lose'?`About ${wDisp(-c.weekly)} lost per week.`:c.goal==='gain'?`About ${wDisp(c.weekly)} gained per week, mostly muscle with training.`:'Eating at your maintenance level.'}</p>
+      </div>
+    </div>
+    <div class="nonum-only"><p>Aim for three balanced meals plus snacks, at regular times. Fill half your plate with vegetables, a quarter with protein and a quarter with grains or starchy foods, plus some healthy fat. Eating regularly matters more than any number.</p></div>
+  </div>
+
+  <div class="card">
+    <h3>Your body numbers</h3>
+    <div class="stats">
+      <div class="stat"><div class="k">BMI</div><div class="v">${c.bmi.toFixed(1)}</div><div class="d muted">${bmiCat}</div></div>
+      ${c.bf?`<div class="stat"><div class="k">Body fat</div><div class="v">${c.bf.toFixed(1)}%</div><div class="d muted">${esc(c.bfSrc)}</div></div>`:''}
+      ${whtr?`<div class="stat"><div class="k">Waist ÷ height</div><div class="v">${whtr.toFixed(2)}</div><div class="d muted">${whtr<.5?'Healthy (under 0.5)':'Above 0.5: higher health risk'}</div></div>`:''}
+      <div class="stat num"><div class="k">Calories at rest (BMR)</div><div class="v">${fmt(c.bmr)}</div><div class="d muted">kcal</div></div>
+      <div class="stat num"><div class="k">Daily burn (TDEE)</div><div class="v">${fmt(c.tdee)}</div><div class="d muted">kcal maintenance</div></div>
+      <div class="stat"><div class="k">Water</div><div class="v">${(c.water/1000).toFixed(1)} L</div><div class="d muted">from drinks & food</div></div>
+      ${eta}
+    </div>
+    <p class="hint">BMI doesn’t tell muscle from fat. For people of South Asian, Chinese and other Asian backgrounds, health risks start from a BMI of about 23.</p>
+  </div>
+
+  <div class="card">
+    <h3>When to eat</h3>
+    <ul class="timeline">
+      ${c.sched.map(s=>`<li><span class="t">${toHM(s.time)}</span><div><b>${s.name}</b> <span class="muted num">· ~${fmt(r10(s.kcal))} kcal, ${r5(s.pro)} g protein</span>${s.tag?`<div class="small" style="color:var(--accent)">${s.tag}</div>`:''}</div></li>`).join('')}
+    </ul>
+    <p class="hint">Meals are spaced evenly from 45 minutes after waking to about 2½ hours before bed, with protein spread across the day.</p>
+  </div>
+
+  ${c.tips.length?`<div class="card"><h3>For your health needs</h3>${c.tips.map(t=>`<p><b>${esc(t[0])}.</b> ${esc(t[1])}</p>`).join('')}</div>`:''}
+
+  <div class="card">
+    <h3>Daily limits & micronutrients</h3>
+    <div class="tbl-wrap"><table>
+      <tr><th>Nutrient</th><th class="r">Daily</th><th>Where to get it</th></tr>
+      <tr><td>Sodium</td><td class="r">under ${fmt(c.sodium)} mg</td><td>About ${c.sodium===1500?'⅔':'1'} tsp salt in total, including packaged food.</td></tr>
+      <tr class="num"><td>Added sugar</td><td class="r">under ${c.sugar} g</td><td>Sweet drinks, sweets, sauces.</td></tr>
+      ${c.micros.map(m=>`<tr><td>${m[0]}</td><td class="r">${m[1]}</td><td>${esc(m[2])}</td></tr>`).join('')}
+    </table></div>
+  </div>
+
+  <div class="card flat num">
+    <h3>Why these numbers</h3>
+    <p class="small">BMR from the ${esc(c.bmrSrc)} equation, multiplied by your activity level (×${p.activity}) for your daily burn. ${c.goal==='lose'?`A gap of ${fmt(c.tdee-c.target)} kcal gives steady fat loss without crashing energy, never below ${fmt(c.floor)} kcal.`:c.goal==='gain'?`A small surplus of ${fmt(c.target-c.tdee)} kcal supports muscle growth with minimal fat gain.`:''} Protein is ${c.gkg.toFixed(1)} g per kg of ${c.refW<p.weightKg-1?'a reference weight ('+wDisp(c.refW)+'), which avoids over-estimating needs at higher body weight':'body weight'}. Fat and carbs follow your ${esc(document.querySelector('#f-style option[value="'+p.style+'"]').textContent)} style.</p>
+    <p class="small" style="margin:0">Track for 2–3 weeks. If weight isn’t moving as expected, adjust by 100–150 kcal and update your weight in Profile every 4–5 kg.</p>
+  </div>
+  <button class="btn wide" data-go="meals">See today’s meals</button>`;
+}
+
+/* ---------- MEALS view ---------- */
+let lastDay=null;
+function renderMeals(){
+  const el=$('#v-meals');
+  if(!profile){el.innerHTML=needProfile();return}
+  const p=profile,c=compute(p);
+  const day=buildDay(p,c); const meta=day.pop(); lastDay=day;
+  const t={kcal:0,p:0,c:0,f:0,fib:0};
+  day.forEach(d=>{if(d.r){['kcal','p','c','f','fib'].forEach(k=>t[k]+=d.r[k]*d.m)}});
+  const br=(lab,v,g,col,u)=>`<div class="barrow num"><span>${lab}</span><div class="bar"><i style="width:${Math.min(100,v/g*100)}%;background:${col}"></i></div><span class="r">${fmt(v)} / ${fmt(g)}${u}</span></div>`;
+  el.innerHTML=`
+  <div class="card">
+    <div class="row"><h2 style="margin:0">Today’s meals</h2><span class="spacer"></span>
+      <button class="btn sm ghost" id="shuffle">Shuffle</button></div>
+    <p class="small muted" style="margin:.3rem 0 .8rem">${esc({omni:'Everything',pesc:'Pescatarian',veg:'Vegetarian',vegan:'Vegan'}[p.pattern])}${p.excl.length?' · no '+p.excl.join(', '):''} · portions sized to your plan</p>
+    ${meta.relaxed?noteHTML(['warn','Some meals don’t fully match your diet style','Few recipes fit all your filters for every meal, so a close match was used. Swap carbs or fats to stay on track.']):''}
+    ${day.map(d=>d.r?`<div class="meal">
+      <div class="head"><span class="slot">${d.slot.name}</span><span class="time">${toHM(d.slot.time)}</span>${d.slot.tag?`<span class="small" style="color:var(--accent)">${d.slot.tag}</span>`:''}</div>
+      <div class="name">${esc(d.r.n)}</div>
+      <ul class="ing">${d.r.ing.map(i=>`<li>${esc(i.n)} <span class="muted">${scaleIng(i,d.m)}</span></li>`).join('')}</ul>
+      <div class="pills num"><span class="pill">${fmt(d.r.kcal*d.m)} kcal</span><span class="pill p">${r0(d.r.p*d.m)} g protein</span><span class="pill c">${r0(d.r.c*d.m)} g carbs</span><span class="pill f">${r0(d.r.f*d.m)} g fat</span></div>
+    </div>`:`<div class="meal"><div class="slot">${d.slot.name}</div><p class="muted">No recipe matches all your filters for this slot. Try removing an exclusion or changing your diet style.</p></div>`).join('')}
+  </div>
+  <div class="card num">
+    <h3>Day total vs your targets</h3>
+    ${br('Calories',t.kcal,c.target,'var(--accent)',' kcal')}
+    ${br('Protein',t.p,c.pro,'var(--pro)',' g')}
+    ${br('Carbs',t.c,c.carb,'var(--carb)',' g')}
+    ${br('Fat',t.f,c.fat,'var(--fat)',' g')}
+    ${br('Fibre',t.fib,c.fib,'var(--fib)',' g')}
+    ${t.p<c.pro*.9?`<div class="note" style="margin-top:.6rem"><b>Top up about ${r5(c.pro-t.p)} g protein</b>${esc(topUp(p))}</div>`:''}
+    <p class="hint">Within about 10% is right on target. Add fruit or a salad to top up fibre.</p>
+  </div>
+  <button class="btn wide" id="addplan">Add these meals to today’s log</button>`;
+  $('#shuffle').onclick=()=>{seed=(seed+1)%100000;store.set('pf_seed',seed);renderMeals()};
+  $('#addplan').onclick=()=>{
+    const k=dkey(new Date()); logs[k]=logs[k]||[];
+    day.forEach(d=>{if(d.r)logs[k].push({n:d.r.n,kcal:r0(d.r.kcal*d.m),p:r0(d.r.p*d.m),c:r0(d.r.c*d.m),f:r0(d.r.f*d.m),fib:r0(d.r.fib*d.m),q:1})});
+    store.set('pf_logs',logs); logDay=k; go('log');
+  };
+}
+
+/* ---------- LOG view ---------- */
+function renderLog(){
+  const el=$('#v-log');
+  const c=profile?compute(profile):null;
+  if(c)document.body.classList.toggle('nonum',c.ed);
+  const list=logs[logDay]||[];
+  const t={kcal:0,p:0,c:0,f:0};
+  list.forEach(e=>{['kcal','p','c','f'].forEach(k=>t[k]+=e[k]*e.q)});
+  const today=dkey(new Date());
+  el.innerHTML=`
+  <div class="card">
+    <div class="datenav">
+      <button class="iconbtn" id="dprev" aria-label="Previous day">‹</button>
+      <div class="d">${logDay===today?'Today':niceDate(logDay)}</div>
+      <button class="iconbtn" id="dnext" aria-label="Next day" ${logDay>=today?'disabled':''}>›</button>
+    </div>
+    ${c?`<div class="rings num">
+      ${ring(t.kcal,c.target,'var(--accent)','Calories','')}
+      ${ring(t.p,c.pro,'var(--pro)','Protein','g')}
+      ${ring(t.c,c.carb,'var(--carb)','Carbs','g')}
+      ${ring(t.f,c.fat,'var(--fat)','Fat','g')}
+    </div>
+    <p class="small muted num" style="text-align:center;margin:.6rem 0 0">${t.kcal<=c.target?fmt(c.target-t.kcal)+' kcal left':fmt(t.kcal-c.target)+' kcal over, which is fine now and then'}</p>`:`<p class="muted small">Set up your profile to see targets.</p>`}
+    <div class="nonum-only"><p class="small muted" style="margin:0">Log what you eat to notice patterns, not to count. Regular meals are the goal.</p></div>
+  </div>
+
+  <div class="card">
+    <h3>Eaten</h3>
+    ${list.length?list.map((e,i)=>`<div class="entry">
+      <div class="nm"><div>${esc(e.n)}</div><div class="small muted num">${fmt(e.kcal*e.q)} kcal · P ${r0(e.p*e.q)} · C ${r0(e.c*e.q)} · F ${r0(e.f*e.q)}</div></div>
+      <div class="qty"><button class="iconbtn" data-dq="${i}" data-d="-0.5" aria-label="Less">−</button><span>${e.q}×</span><button class="iconbtn" data-dq="${i}" data-d="0.5" aria-label="More">+</button></div>
+    </div>`).join(''):`<div class="empty">Nothing logged yet. Search below or add your meal plan.</div>`}
+  </div>
+
+  <div class="card">
+    <h3>Add food</h3>
+    <input type="search" id="q" placeholder="Search: rice, egg, dal, pizza…" autocomplete="off">
+    <div class="results" id="res"></div>
+    <details class="more" style="margin:.8rem 0 0"><summary>Add a custom food</summary>
+      <div class="grid" style="margin-top:.5rem">
+        <label class="f">Name<input id="c-n" type="text" maxlength="40"></label>
+        <label class="f">Calories<input id="c-k" type="number" inputmode="numeric"></label>
+        <label class="f">Protein g<input id="c-p" type="number" inputmode="decimal"></label>
+        <label class="f">Carbs g<input id="c-c" type="number" inputmode="decimal"></label>
+        <label class="f">Fat g<input id="c-f" type="number" inputmode="decimal"></label>
+      </div>
+      <button class="btn sm" id="c-add">Add custom food</button>
+    </details>
+  </div>`;
+  const showRes=()=>{
+    const q=$('#q').value.trim().toLowerCase();
+    const items=(q?DB.filter(f=>f.n.toLowerCase().includes(q)):DB.slice(0,12)).slice(0,30);
+    $('#res').innerHTML=items.length?items.map(f=>`<div class="res"><div class="nm"><b>${esc(f.n)}</b><div class="small muted">${esc(f.srv)}<span class="num"> · ${f.kcal} kcal · P ${f.p} g</span></div></div><button class="iconbtn" data-add="${esc(f.n)}" aria-label="Add ${esc(f.n)}">+</button></div>`).join(''):`<div class="empty">No match. Add it as a custom food below.</div>`;
+  };
+  showRes();
+  $('#q').oninput=showRes;
+  $('#res').onclick=e=>{const b=e.target.closest('[data-add]');if(!b)return;const f=DB.find(x=>x.n===b.dataset.add);if(!f)return;addEntry({n:f.n,kcal:f.kcal,p:f.p,c:f.c,f:f.f,fib:f.fib,q:1})};
+  $('#dprev').onclick=()=>{const d=new Date(logDay+'T12:00:00');d.setDate(d.getDate()-1);logDay=dkey(d);renderLog()};
+  $('#dnext').onclick=()=>{const d=new Date(logDay+'T12:00:00');d.setDate(d.getDate()+1);if(dkey(d)<=today){logDay=dkey(d);renderLog()}};
+  el.querySelectorAll('[data-dq]').forEach(b=>b.onclick=()=>{
+    const i=+b.dataset.dq,arr=logs[logDay];arr[i].q=Math.round((arr[i].q+ +b.dataset.d)*2)/2;
+    if(arr[i].q<=0)arr.splice(i,1); store.set('pf_logs',logs); renderLog();
+  });
+  $('#c-add').onclick=()=>{
+    const n=$('#c-n').value.trim(),k=parseFloat($('#c-k').value);
+    if(!n||!(k>=0))return;
+    addEntry({n,kcal:k,p:parseFloat($('#c-p').value)||0,c:parseFloat($('#c-c').value)||0,f:parseFloat($('#c-f').value)||0,fib:0,q:1});
+  };
+}
+function addEntry(e){logs[logDay]=logs[logDay]||[];logs[logDay].push(e);store.set('pf_logs',logs);renderLog();window.scrollTo({top:0})}
+
+/* ---------- PROGRESS view ---------- */
+function renderProgress(){
+  const el=$('#v-progress');
+  const ws=weights.slice().sort((a,b)=>a.d<b.d?-1:1);
+  const c=profile?compute(profile):null;
+  let stats='',warn='',chart='';
+  if(ws.length>=2){
+    const first=ws[0],last=ws[ws.length-1];
+    const days=(new Date(last.d)-new Date(first.d))/864e5||1;
+    const recent=ws.filter(x=>(new Date(last.d)-new Date(x.d))/864e5<=28);
+    let slope=0;
+    if(recent.length>=2){const xs=recent.map(x=>(new Date(x.d)-new Date(recent[0].d))/864e5),ys=recent.map(x=>x.kg);const mx=xs.reduce((a,b)=>a+b)/xs.length,my=ys.reduce((a,b)=>a+b)/ys.length;let num=0,den=0;xs.forEach((x,i)=>{num+=(x-mx)*(ys[i]-my);den+=(x-mx)**2});slope=den?num/den*7:0}
+    const ch=last.kg-first.kg;
+    stats=`<div class="stats" style="margin-top:.8rem">
+      <div class="stat"><div class="k">Change</div><div class="v">${ch>0?'+':''}${wDisp(ch)}</div><div class="d muted">over ${Math.round(days)} days</div></div>
+      <div class="stat"><div class="k">Recent trend</div><div class="v">${slope>0?'+':''}${wDisp(slope)}</div><div class="d muted">per week (last 4 weeks)</div></div>
+      ${profile&&profile.goalKg?`<div class="stat"><div class="k">To goal</div><div class="v">${wDisp(Math.abs(last.kg-profile.goalKg))}</div><div class="d muted">${last.kg>profile.goalKg?'to lose':'to gain'}</div></div>`:''}
+    </div>`;
+    if(slope<-last.kg*.01)warn=noteHTML(['warn','You’re losing faster than 1% a week','Fast loss often means muscle loss and burnout. Consider eating 150–250 kcal more.']);
+    if(c&&c.goal==='lose'&&recent.length>=4&&Math.abs(slope)<.05&&(new Date(last.d)-new Date(recent[0].d))/864e5>=21)warn=noteHTML(['','Weight steady for 3+ weeks','Check portions and oils, add 2,000 daily steps, or lower your target by 100–150 kcal. Update your weight in Profile so targets stay accurate.']);
+    // chart
+    const W=640,H=240,pl=44,pr=14,pt=14,pb=30;
+    const t0=new Date(first.d).getTime(),t1=Math.max(t0+864e5,new Date(last.d).getTime());
+    const vals=ws.map(x=>units==='metric'?x.kg:x.kg/LB);
+    let gv=profile&&profile.goalKg?(units==='metric'?profile.goalKg:profile.goalKg/LB):null;
+    let mn=Math.min(...vals,gv??Infinity),mx=Math.max(...vals,gv??-Infinity);
+    const pad=Math.max(.5,(mx-mn)*.12);mn-=pad;mx+=pad;
+    const X=d=>pl+(new Date(d).getTime()-t0)/(t1-t0)*(W-pl-pr), Y=v=>pt+(mx-v)/(mx-mn)*(H-pt-pb);
+    const pts=ws.map((x,i)=>`${X(x.d).toFixed(1)},${Y(vals[i]).toFixed(1)}`).join(' ');
+    let grid='';for(let i=0;i<=4;i++){const v=mn+(mx-mn)*i/4,y=Y(v);grid+=`<line x1="${pl}" x2="${W-pr}" y1="${y}" y2="${y}" stroke="var(--line)"/><text x="${pl-6}" y="${y+4}" text-anchor="end" font-size="11" fill="var(--muted)">${v.toFixed(1)}</text>`}
+    const goalLine=gv!=null?`<line x1="${pl}" x2="${W-pr}" y1="${Y(gv)}" y2="${Y(gv)}" stroke="var(--accent)" stroke-dasharray="5 5"/><text x="${W-pr}" y="${Y(gv)-6}" text-anchor="end" font-size="11" fill="var(--accent)">Goal</text>`:'';
+    chart=`<div class="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Weight over time">${grid}${goalLine}<polyline points="${pts}" fill="none" stroke="var(--pro)" stroke-width="2.5" stroke-linejoin="round"/>${ws.map((x,i)=>`<circle cx="${X(x.d)}" cy="${Y(vals[i])}" r="3.5" fill="var(--pro)"/>`).join('')}<text x="${pl}" y="${H-8}" font-size="11" fill="var(--muted)">${niceDate(first.d)}</text><text x="${W-pr}" y="${H-8}" font-size="11" text-anchor="end" fill="var(--muted)">${niceDate(last.d)}</text></svg></div>`;
+  }
+  el.innerHTML=`
+  <div class="card">
+    <h2>Weight progress</h2>
+    <div class="grid" style="margin-bottom:.6rem">
+      <label class="f">Weight (${units==='metric'?'kg':'lb'})<input id="w-v" type="number" inputmode="decimal" step="0.1"></label>
+      <label class="f">Date<input id="w-d" type="date" value="${dkey(new Date())}" max="${dkey(new Date())}"></label>
+    </div>
+    <button class="btn" id="w-add">Save weight</button>
+    <p class="hint">Weigh first thing in the morning, after the bathroom, 2–7 times a week. Watch the trend, not single days.</p>
+    ${warn}
+    ${ws.length>=2?chart+stats:`<div class="empty">Add two or more weigh-ins to see your trend.</div>`}
+  </div>
+  ${ws.length?`<div class="card"><h3>History</h3><div class="tbl-wrap"><table><tr><th>Date</th><th class="r">Weight</th><th></th></tr>${ws.slice().reverse().slice(0,20).map(x=>`<tr><td>${niceDate(x.d)}</td><td class="r">${wDisp(x.kg)}</td><td class="r"><button class="iconbtn" data-wdel="${x.d}" aria-label="Delete">×</button></td></tr>`).join('')}</table></div></div>`:''}`;
+  $('#w-add').onclick=()=>{
+    const v=parseFloat($('#w-v').value),d=$('#w-d').value;if(!(v>20)||!d)return;
+    const kg=units==='metric'?v:v*LB;
+    weights=weights.filter(x=>x.d!==d);weights.push({d,kg});store.set('pf_weights',weights);
+    if(d===dkey(new Date())&&profile){profile.weightKg=kg;store.set('pf_profile',profile)}
+    renderProgress();
+  };
+  el.querySelectorAll('[data-wdel]').forEach(b=>b.onclick=()=>{weights=weights.filter(x=>x.d!==b.dataset.wdel);store.set('pf_weights',weights);renderProgress()});
+}
+
+/* ---------- PROFILE form ---------- */
+function setRadio(n,v){const e=document.querySelector(`input[name=${n}][value="${v}"]`);if(e)e.checked=true}
+function setUnitsUI(){
+  $$('#units button').forEach(b=>b.classList.toggle('on',b.dataset.u===units));
+  $('#h-metric').hidden=units!=='metric';$('#h-imp').hidden=units==='metric';
+  $$('.u-w').forEach(s=>s.textContent=units==='metric'?'kg':'lb');
+  $$('.u-l').forEach(s=>s.textContent=units==='metric'?'cm':'in');
+}
+const v1=n=>n==null||!isFinite(n)?'':Math.round(n*10)/10;
+function fillForm(p){
+  setUnitsUI();
+  $('#f-name').value=p.name||'';$('#f-age').value=p.age||'';
+  setRadio('sex',p.sex);setRadio('goal',p.goal);setRadio('pace',p.pace);setRadio('meals',p.meals);
+  if(units==='metric'){$('#f-hcm').value=v1(p.heightCm);$('#f-w').value=v1(p.weightKg);$('#f-gw').value=v1(p.goalKg);
+    $('#f-waist').value=v1(p.waist);$('#f-neck').value=v1(p.neck);$('#f-hip').value=v1(p.hip)}
+  else{const ti=p.heightCm?p.heightCm/2.54:null;$('#f-hft').value=ti?Math.floor(ti/12):'';$('#f-hin').value=ti?Math.round(ti%12):'';
+    $('#f-w').value=p.weightKg?v1(p.weightKg/LB):'';$('#f-gw').value=p.goalKg?v1(p.goalKg/LB):'';
+    $('#f-waist').value=p.waist?v1(p.waist/2.54):'';$('#f-neck').value=p.neck?v1(p.neck/2.54):'';$('#f-hip').value=p.hip?v1(p.hip/2.54):''}
+  $('#f-bf').value=p.bodyFat||'';
+  $('#f-act').value=String(p.activity||1.375);$('#f-stage').value=p.stage||'none';
+  $('#f-pattern').value=p.pattern||'omni';$('#f-style').value=p.style||'balanced';
+  $$('input[name=excl]').forEach(e=>e.checked=(p.excl||[]).includes(e.value));
+  $$('input[name=cond]').forEach(e=>e.checked=(p.cond||[]).includes(e.value));
+  $('#f-wake').value=p.wake||'07:00';$('#f-sleep').value=p.sleep||'23:00';$('#f-wo').value=p.workout||'';
+  formDeps();
+}
+function readForm(){
+  const num=id=>parseFloat($(id).value);
+  const rv=n=>{const e=document.querySelector(`input[name=${n}]:checked`);return e?e.value:null};
+  const cv=n=>$$(`input[name=${n}]:checked`).map(e=>e.value);
+  let hcm,wkg,gkg,waist,neck,hip;
+  if(units==='metric'){hcm=num('#f-hcm');wkg=num('#f-w');gkg=num('#f-gw');waist=num('#f-waist');neck=num('#f-neck');hip=num('#f-hip')}
+  else{hcm=((num('#f-hft')||0)*12+(num('#f-hin')||0))*2.54;wkg=num('#f-w')*LB;gkg=num('#f-gw')*LB;waist=num('#f-waist')*2.54;neck=num('#f-neck')*2.54;hip=num('#f-hip')*2.54}
+  const sex=rv('sex');
+  return{units,name:$('#f-name').value.trim(),age:num('#f-age'),sex,heightCm:hcm,weightKg:wkg,goalKg:gkg||null,
+    activity:parseFloat($('#f-act').value),goal:rv('goal'),pace:rv('pace')||'steady',
+    stage:sex==='male'?'none':$('#f-stage').value,style:$('#f-style').value,pattern:$('#f-pattern').value,
+    excl:cv('excl'),cond:cv('cond'),meals:parseInt(rv('meals'))||3,
+    wake:$('#f-wake').value,sleep:$('#f-sleep').value,workout:$('#f-wo').value,
+    waist:waist||null,neck:neck||null,hip:hip||null,bodyFat:num('#f-bf')||null};
+}
+function formDeps(){
+  const sex=(document.querySelector('input[name=sex]:checked')||{}).value;
+  $('#stage-wrap').hidden=sex==='male';
+  const g=(document.querySelector('input[name=goal]:checked')||{}).value;
+  $('#pace-fs').hidden=g==='maintain';
+}
+$('#pf').addEventListener('change',formDeps);
+$('#units').onclick=e=>{const b=e.target.closest('button');if(!b||b.dataset.u===units)return;const cur=readForm();units=b.dataset.u;fillForm(cur)};
+$('#pf').onsubmit=e=>{
+  e.preventDefault();
+  const p=readForm(),err=[];
+  if(!(p.age>=13&&p.age<=100))err.push('age (13–100)');
+  if(!p.sex)err.push('body profile');
+  if(!(p.heightCm>=120&&p.heightCm<=230))err.push('height');
+  if(!(p.weightKg>=30&&p.weightKg<=300))err.push('weight');
+  if(!p.goal)err.push('goal');
+  if(err.length){$('#f-err').textContent='Please check: '+err.join(', ')+'.';return}
+  $('#f-err').textContent='';
+  profile=p;store.set('pf_profile',p);
+  const t=dkey(new Date());if(!weights.some(x=>x.d===t)){weights.push({d:t,kg:p.weightKg});store.set('pf_weights',weights)}
+  greet();go('plan');
+};
+
+/* ---------- Routing ---------- */
+const VIEWS=['profile','plan','meals','log','progress','learn'];
+const RENDER={plan:renderPlan,meals:renderMeals,log:renderLog,progress:renderProgress};
+function show(v){
+  if(!VIEWS.includes(v))v=profile?'plan':'profile';
+  $$('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));
+  $$('.tab').forEach(t=>{t.classList.toggle('on',t.dataset.v===v);t.setAttribute('aria-current',t.dataset.v===v?'page':'false')});
+  if(RENDER[v])RENDER[v]();
+  if(v!=='profile'&&v!=='learn'&&profile)document.body.classList.toggle('nonum',compute(profile).ed);
+  window.scrollTo({top:0});
+}
+function go(v){if(location.hash==='#'+v)show(v);else location.hash=v}
+window.addEventListener('hashchange',()=>show(location.hash.slice(1)));
+$$('.tab').forEach(t=>t.onclick=()=>go(t.dataset.v));
+document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)go(b.dataset.go)});
+function greet(){$('#hello').textContent=profile&&profile.name?'Hi, '+profile.name:'Your personal diet planner'}
+
+// defaults
+fillForm(profile||{units:'metric',sex:null,goal:null,pace:'steady',meals:3,activity:1.375});
+greet();
+show(location.hash.slice(1));
+window.Plateful={compute,dkey,toHM,get profile(){return profile},get logs(){return logs}};
+})();
+</script>
+<script>
+(function(){
+"use strict";
+const PAGE_VERSION='__APP_VERSION__';
+const P=window.Plateful, $=s=>document.querySelector(s);
+const CFG=window.PLATEFUL_CONFIG||{};
+const hosted=/^https?:/.test(location.protocol);
+const canSW='serviceWorker' in navigator&&hosted;
+const ls={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const opts=ls.get('pf_notif',{inapp:true,leave:false});
+const save=()=>ls.set('pf_notif',opts);
+const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const standalone=(window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
+let reg=null;
+
+/* banner / toast */
+function toast(msg,btn,onBtn,stay){
+  let b=document.getElementById('pf-banner');
+  if(!b){b=document.createElement('div');b.id='pf-banner';b.className='banner';b.setAttribute('role','status');document.body.appendChild(b)}
+  b.innerHTML='';
+  const t=document.createElement('span');t.style.flex='1';t.textContent=msg;b.appendChild(t);
+  if(btn){const x=document.createElement('button');x.className='btn sm';x.type='button';x.textContent=btn;x.onclick=()=>{b.hidden=true;onBtn()};b.appendChild(x)}
+  const c=document.createElement('button');c.className='x';c.type='button';c.setAttribute('aria-label','Dismiss');c.textContent='×';c.onclick=()=>{b.hidden=true};b.appendChild(c);
+  b.hidden=false;clearTimeout(b._t);if(!stay)b._t=setTimeout(()=>{b.hidden=true},9000);
+}
+
+/* version + updates */
+const verEl=$('#ver');
+if(verEl&&PAGE_VERSION.indexOf('__')!==0)verEl.textContent='Version '+PAGE_VERSION+'.';
+if(canSW){
+  navigator.serviceWorker.register('sw.js').then(r=>{
+    reg=r;
+    const offer=()=>toast('A new version of Plateful is ready.','Update now',()=>{if(r.waiting)r.waiting.postMessage({type:'SKIP_WAITING'})},true);
+    if(r.waiting&&navigator.serviceWorker.controller)offer();
+    r.addEventListener('updatefound',()=>{const nw=r.installing;if(!nw)return;nw.addEventListener('statechange',()=>{if(nw.state==='installed'&&navigator.serviceWorker.controller)offer()})});
+    setInterval(()=>r.update().catch(()=>{}),30*60*1000);
+    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')r.update().catch(()=>{})});
+    status();
+  }).catch(()=>status());
+  let reloading=false;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(reloading)return;reloading=true;location.reload()});
+  const seen=ls.get('pf_seen_ver',null);
+  if(PAGE_VERSION.indexOf('__')!==0&&seen!==PAGE_VERSION){
+    if(seen){
+      fetch('version.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(v=>{
+        const note=v&&v.version===PAGE_VERSION&&v.notes?v.notes:'new improvements';
+        toast('Plateful updated: '+note);
+      }).catch(()=>toast('Plateful was updated.'));
+    }
+    ls.set('pf_seen_ver',PAGE_VERSION);
+  }
+}
+
+/* notifications */
+function status(){
+  const s=$('#n-status'),b=$('#n-enable');if(!s)return;
+  if(!hosted){s.textContent='Notifications work once Plateful is hosted online, for example on GitHub Pages. Calendar reminders work now.';return}
+  if(!('Notification' in window)){s.textContent=isIOS&&!standalone?'On iPhone, add Plateful to your Home Screen and open it from the icon to turn on notifications (iOS 16.4 or later).':'This browser doesn’t support notifications. Calendar reminders still work.';return}
+  const p=Notification.permission;
+  s.textContent=p==='granted'?'Notifications are on for this device.':p==='denied'?'Notifications are blocked. Allow them for this site in your phone’s settings.':'Notifications are off on this device.';
+  b.textContent=p==='granted'?'Notifications on ✓':'Turn on notifications';
+}
+function notify(title,body,url,tag){
+  if(!('Notification' in window)||Notification.permission!=='granted')return false;
+  const o={body,icon:'icons/icon-192.png',badge:'icons/badge-96.png',tag:tag||'plateful',data:{url:url||'./'}};
+  if(reg)reg.showNotification(title,o);else{try{new Notification(title,o)}catch(e){return false}}
+  return true;
+}
+function b64(s){const pad='='.repeat((4-s.length%4)%4);const raw=atob((s+pad).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(raw,c=>c.charCodeAt(0))}
+async function subscribe(){
+  if(!reg||!reg.pushManager){toast('Push needs Plateful hosted online and opened from the home-screen icon.');return null}
+  if(!CFG.vapidPublicKey){toast('Add your public key to config.js first.');return null}
+  try{
+    const ex=await reg.pushManager.getSubscription();if(ex)return ex;
+    return await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64(CFG.vapidPublicKey)});
+  }catch(e){toast('Couldn’t set up push on this device: '+e.message);return null}
+}
+async function enable(){
+  if(!('Notification' in window)){status();toast($('#n-status').textContent);return}
+  const p=await Notification.requestPermission();
+  status();
+  if(p==='granted'){await subscribe();notify('Notifications are on','Plateful will remind you about meals, water and weigh-ins.','./','welcome')}
+}
+function out(text,label){
+  const t=$('#n-out');t.hidden=false;t.value=text;t.focus();t.select();
+  (navigator.clipboard?navigator.clipboard.writeText(text):Promise.reject()).then(()=>toast(label+' copied.')).catch(()=>toast('Select the text below and copy it.'));
+}
+async function copySub(){
+  if(!('Notification' in window)||Notification.permission!=='granted'){await enable();if(Notification.permission!=='granted')return}
+  const s=await subscribe();if(s)out(JSON.stringify(s),'Device code');
+}
+function mod(m){return((Math.round(m)%1440)+1440)%1440}
+function hm(m){m=mod(m);return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')}
+function mealBody(c,s){return c.ed?'Time for your '+s.name.toLowerCase()+'. Regular meals keep energy steady.':s.name+' plan: about '+Math.round(s.kcal/10)*10+' kcal and '+Math.round(s.pro/5)*5+' g protein. Tap to log it.'}
+function reminderList(){
+  const p=P.profile;if(!p)return null;
+  const c=P.compute(p),list=[];
+  c.sched.forEach((s,i)=>{
+    list.push({time:hm(s.time),title:s.name+' time',body:mealBody(c,s),url:'./#meals'});
+    const nx=c.sched[i+1];if(nx)list.push({time:hm((s.time+nx.time)/2),title:'Water break',body:'Have a glass of water. Your daily goal is about '+(c.water/1000).toFixed(1)+' L.',url:'./#log'});
+  });
+  const wake=(p.wake||'07:00').split(':').map(Number),sl=(p.sleep||'23:00').split(':').map(Number);
+  list.push({time:hm(sl[0]*60+sl[1]-75),title:'Log today’s food',body:'Take a minute to add anything you ate today.',url:'./#log'});
+  list.push({time:hm(wake[0]*60+wake[1]+10),days:['Mon'],title:'Weekly weigh-in',body:'Weigh yourself after the bathroom, before eating, and add it to Progress.',url:'./#progress'});
+  return list.sort((a,b)=>a.time<b.time?-1:1);
+}
+function copySched(){
+  const r=reminderList();if(!r){toast('Set up your profile first.');return}
+  out(JSON.stringify({timezone:Intl.DateTimeFormat().resolvedOptions().timeZone,windowMinutes:30,reminders:r},null,2),'Reminder schedule');
+}
+function icsEsc(s){return String(s).replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\n/g,'\\n')}
+function calendar(){
+  const r=reminderList();if(!r){toast('Set up your profile first.');return}
+  const pad=n=>String(n).padStart(2,'0');
+  const ymd=d=>d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate());
+  const tom=new Date();tom.setDate(tom.getDate()+1);
+  const mon=new Date();mon.setDate(mon.getDate()+((8-mon.getDay())%7||7));
+  const stamp=new Date().toISOString().replace(/[-:]/g,'').split('.')[0]+'Z';
+  const ev=r.map((x,i)=>{
+    const d=x.days?mon:tom;
+    return['BEGIN:VEVENT','UID:plateful-'+i+'-'+ymd(tom)+'@plateful.app','DTSTAMP:'+stamp,
+      'DTSTART:'+ymd(d)+'T'+x.time.replace(':','')+'00','DURATION:PT10M',
+      'RRULE:'+(x.days?'FREQ=WEEKLY;BYDAY=MO':'FREQ=DAILY'),
+      'SUMMARY:'+icsEsc(x.title+' · Plateful'),'DESCRIPTION:'+icsEsc(x.body),'TRANSP:TRANSPARENT',
+      'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+icsEsc(x.title),'TRIGGER:PT0M','END:VALARM','END:VEVENT'].join('\r\n');
+  });
+  const body=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Plateful//Reminders//EN','CALSCALE:GREGORIAN','X-WR-CALNAME:Plateful reminders'].concat(ev,['END:VCALENDAR']).join('\r\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([body],{type:'text/calendar'}));a.download='plateful-reminders.ics';
+  document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);
+  toast('Open the downloaded file and tap “Add all” to save '+r.length+' reminders.');
+}
+
+/* in-app reminders while open */
+const sent=ls.get('pf_sent',{});
+function tick(){
+  if(!opts.inapp)return;
+  const p=P.profile;if(!p)return;
+  const c=P.compute(p),now=new Date(),mins=now.getHours()*60+now.getMinutes(),day=P.dkey(now);
+  c.sched.forEach(s=>{
+    const t=mod(s.time),key=day+'-'+t;
+    if(mins>=t&&mins<t+10&&!sent[key]){
+      sent[key]=1;Object.keys(sent).forEach(k=>{if(k.slice(0,10)!==day)delete sent[k]});ls.set('pf_sent',sent);
+      const body=mealBody(c,s);
+      toast(body,'See meals',()=>{location.hash='meals'});
+      if(document.visibilityState!=='visible')notify(s.name+' time',body,'./#meals','meal');
+    }
+  });
+}
+setInterval(tick,30000);setTimeout(tick,2000);
+
+/* nudge when leaving */
+function leaveNudge(){
+  if(!opts.leave||!('Notification' in window)||Notification.permission!=='granted')return;
+  const p=P.profile;if(!p)return;
+  if(Date.now()-(opts.last||0)<3*3600e3)return;
+  const now=new Date(),mins=now.getHours()*60+now.getMinutes();
+  const c=P.compute(p),due=c.sched.filter(s=>mod(s.time)<=mins).length;
+  const n=(P.logs[P.dkey(now)]||[]).length;
+  if(!due||n>=due)return;
+  opts.last=Date.now();save();
+  notify('Don’t forget your food log',(n?'You’ve logged '+n+' item'+(n>1?'s':'')+' so far, and '+due+' meal'+(due>1?'s were':' was')+' planned by now.':'Nothing logged yet today, and '+due+' meal'+(due>1?'s were':' was')+' planned by now.')+' Tap to add what you ate.','./#log','nudge');
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')leaveNudge()});
+
+/* wire up */
+const ia=$('#n-inapp'),lv=$('#n-leave');
+ia.checked=!!opts.inapp;lv.checked=!!opts.leave;
+ia.onchange=()=>{opts.inapp=ia.checked;save()};
+lv.onchange=async()=>{opts.leave=lv.checked;save();if(lv.checked&&('Notification' in window)&&Notification.permission!=='granted')await enable()};
+$('#n-enable').onclick=enable;
+$('#n-test').onclick=async()=>{if(!('Notification' in window)||Notification.permission!=='granted')await enable();if(notify('Plateful test','Notifications are working. Reminders will look like this.','./','test'))toast('Test sent. Check your notifications.')};
+$('#n-ics').onclick=calendar;
+$('#n-copysub').onclick=copySub;
+$('#n-copysched').onclick=copySched;
+if(!canSW)status();
+})();
+</script>
+</body>
+</html>

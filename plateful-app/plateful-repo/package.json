@@ -1,0 +1,9 @@
+{
+  "name": "plateful",
+  "private": true,
+  "type": "module",
+  "description": "Plateful diet planner: push reminder sender used by GitHub Actions",
+  "dependencies": {
+    "web-push": "3.6.7"
+  }
+}

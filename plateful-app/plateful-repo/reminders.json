@@ -1,0 +1,13 @@
+{
+  "timezone": "UTC",
+  "windowMinutes": 30,
+  "reminders": [
+    { "time": "07:45", "title": "Breakfast time", "body": "Start with protein and fibre. Tap to see today’s meals.", "url": "./#meals" },
+    { "time": "11:00", "title": "Water break", "body": "Have a glass of water.", "url": "./#log" },
+    { "time": "13:30", "title": "Lunch time", "body": "Half veg, a quarter protein, a quarter whole grains.", "url": "./#meals" },
+    { "time": "17:00", "title": "Water break", "body": "Have a glass of water.", "url": "./#log" },
+    { "time": "20:00", "title": "Dinner time", "body": "Finish 2–3 hours before bed for better sleep.", "url": "./#meals" },
+    { "time": "21:45", "title": "Log today’s food", "body": "Take a minute to add anything you ate today.", "url": "./#log" },
+    { "time": "07:15", "days": ["Mon"], "title": "Weekly weigh-in", "body": "Weigh yourself before eating and add it to Progress.", "url": "./#progress" }
+  ]
+}

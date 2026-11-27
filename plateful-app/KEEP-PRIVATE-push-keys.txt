@@ -1,0 +1,16 @@
+PLATEFUL PUSH KEYS — KEEP THIS FILE PRIVATE
+Do NOT upload this file to GitHub. Add the values as repository secrets
+(Settings > Secrets and variables > Actions), then delete this file.
+
+VAPID_PUBLIC_KEY
+BEofU4yLvjzrdG9SnwLev8he4aYYwk-b00af50vHFnpj8ra-_2VhWyRDzWVqdnWiKUwIlKXheQYvgoJyWcMcNmg
+
+VAPID_PRIVATE_KEY
+VbiolbvngIWUJNAzeIwG-L-L_M5AQe6cE0e4hHOXwbw
+
+VAPID_SUBJECT
+mailto:your-email@example.com   (replace with your own email)
+
+Want brand-new keys instead? On a computer with Node.js run:
+  npx web-push generate-vapid-keys
+Then put the new public key in config.js and both keys in the secrets.
