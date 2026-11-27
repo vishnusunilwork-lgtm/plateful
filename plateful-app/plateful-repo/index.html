@@ -359,8 +359,9 @@ body.nonum .num{display:none!important}
 (function(){
 "use strict";
 const APP_VERSION='__APP_VERSION__';
-const RELEASE='1.8.2';
+const RELEASE='1.8.3';
 const CHANGELOG=[
+  ['1.8.3','Edit any food’s name and values in your log.'],
   ['1.8.2','Rescan button on photo results.'],
   ['1.8.1','Sharper photo scanning, clearer suggestions, scanner status in Me.'],
   ['1.8','New food scanner knows 2,000+ dishes incl. Indian. Doctor reports. Then-vs-now comparison. Daily meal variety.'],
@@ -699,7 +700,7 @@ const KB=[
 ];
 function knowledge(f){const txt=(f.n+' '+((f.ing||[]).map(i=>i.n).join(' '))).toLowerCase();const out=[];KB.forEach(k=>{if(k[0].test(txt)&&out.length<3)out.push(k)});return out}
 const handOf=f=>({palm:Math.max(0,Math.round((f.p||0)/25*2)/2),fist:Math.max(0,Math.round((f.c||0)/30*2)/2),thumb:Math.max(0,Math.round((f.f||0)/10*2)/2)});
-function openFoodInfo(f,q=1){
+function openFoodInfo(f,q=1,act){
   const g=gradeOf(f),kn=knowledge(f),h=handOf({p:f.p*q,c:f.c*q,f:f.f*q}),loc=store.get('pf_loc',null);
   const season=loc&&loc.tips?loc.tips[0]:null;
   openSheet(`<div class="row between" style="margin-bottom:6px"><h2 style="max-width:80%">${esc(f.n)}</h2><button class="icon-btn" id="fx" aria-label="Close">${ic('x',18)}</button></div>
@@ -710,7 +711,8 @@ function openFoodInfo(f,q=1){
     <div class="hand" style="margin-bottom:16px"><div><b>${h.palm}</b>palm protein</div><div><b>${h.fist}</b>fist carbs</div><div><b>${h.thumb}</b>thumb fat</div><div><b>2</b>fists veg</div></div>
     ${kn.length?kn.map(k=>`<div style="padding:12px 14px;border-radius:18px;background:var(--hair);margin-bottom:8px"><b>${k[1]}</b><p class="sm" style="margin-top:4px">${k[2]}</p><p class="xs muted" style="margin-top:6px"><b style="color:var(--ink)">Best time:</b> ${k[3]}</p><p class="xs muted" style="margin-top:2px"><b style="color:var(--ink)">Good to know:</b> ${k[4]}</p></div>`).join(''):''}
     ${season?`<div class="note" style="margin-top:8px">${ic('sun',18)}<div class="sm">${esc(season)}</div></div>`:''}
-    <p class="xs faint" style="margin-top:12px">General information, not medical advice.</p>`,()=>{$('#fx').onclick=closeSheet});
+    ${act?`<div class="row" style="margin-top:14px"><button class="btn grow" id="fi-edit">${ic('edit',18)}Edit name or values</button><button class="icon-btn" id="fi-del" aria-label="Delete" style="width:54px;height:54px;color:var(--danger)">${ic('trash',20)}</button></div>`:''}
+    <p class="xs faint" style="margin-top:12px">General information, not medical advice.</p>`,()=>{$('#fx').onclick=closeSheet;if(act){$('#fi-edit').onclick=act.edit;$('#fi-del').onclick=act.del}});
 }
 /* ---------- Location, climate & local food ---------- */
 const REGION_FOODS={
@@ -1039,6 +1041,7 @@ const PDB={db:null,
   async get(id){try{const db=await this.open();return await new Promise(res=>{const q=db.transaction('photos').objectStore('photos').get(id);q.onsuccess=()=>res(q.result||null);q.onerror=()=>res(null)})}catch(e){return null}},
   async del(id){try{const db=await this.open();db.transaction('photos','readwrite').objectStore('photos').delete(id)}catch(e){}},
   async remember(id,rec){try{const db=await this.open();await new Promise((res,rej)=>{const tx=db.transaction('memory','readwrite');tx.objectStore('memory').put(rec,id);tx.oncomplete=res;tx.onerror=()=>rej(tx.error)})}catch(e){}},
+  async memGet(id){try{const db=await this.open();return await new Promise(res=>{const q=db.transaction('memory').objectStore('memory').get(id);q.onsuccess=()=>res(q.result||null);q.onerror=()=>res(null)})}catch(e){return null}},
   async memories(){try{const db=await this.open();return await new Promise(res=>{const out=[],c=db.transaction('memory').objectStore('memory').openCursor();c.onsuccess=e=>{const cur=e.target.result;if(cur){out.push(cur.value);cur.continue()}else res(out)};c.onerror=()=>res(out)})}catch(e){return[]}}
 };
 /* ---------- On-device food scanner (learns from you) ---------- */
@@ -1104,7 +1107,7 @@ function openPhotoSheet(day,blob){
     <div class="row" style="margin-top:14px"><button class="btn soft grow" id="ph-only">${ic('image',18)}Photo only</button><button class="btn grow" id="ph-save" disabled style="opacity:.45">${ic('check',18,2.4)}Save</button></div>`,s=>{
     const drawPicked=()=>{
       $('#pk').innerHTML=picked.map((x,i)=>`<div class="picked"><div class="grow" style="min-width:0">${x.edit?`<input class="input" data-en="${i}" value="${esc(x.f.n)}" style="min-height:40px;margin-bottom:6px"><input class="input" data-ek="${i}" type="number" inputmode="numeric" value="${x.f.kcal}" style="min-height:40px" aria-label="Calories">`:`<div style="font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.f.n)}</div><div class="xs muted num">${fmt(x.f.kcal*x.q)} kcal${x.f.srv?' · '+esc(x.f.srv):''}${x.f.rough?' · rough estimate':''}</div>`}</div>
-        <button class="icon-btn" style="width:34px;height:34px" data-pe="${i}" aria-label="${x.edit?'Done':'Edit'}">${ic(x.edit?'check':'edit',14)}</button>
+        <button class="icon-btn" style="width:34px;height:34px" data-pe="${i}" aria-label="${x.edit?'Done':'Edit name'}" title="Edit name">${ic(x.edit?'check':'edit',14)}</button>
         <div class="qseg">${[.5,1,1.5,2].map(q=>`<button data-pq="${i}" data-v="${q}" class="${x.q===q?'on':''}">${q===.5?'½':q===1.5?'1½':q}</button>`).join('')}</div>
         <button class="icon-btn" style="width:34px;height:34px" data-pdel="${i}" aria-label="Remove">${ic('x',14)}</button></div>`).join('');
       const b=$('#ph-save');b.disabled=!picked.length;b.style.opacity=picked.length?1:.45;
@@ -1199,7 +1202,7 @@ function renderLog(){
     </div>
     <button class="btn wide" id="add">${ic('camera',20)}Add food or photo</button>
     <div class="glass card" style="padding:6px 18px">
-      ${list.length?`<div class="list">${list.map((e,i)=>`<div class="li">${e.photo?`<button class="thumb" data-ph="${esc(e.photo)}" aria-label="View photo"></button>`:''}<div class="grow" data-einfo="${i}" style="cursor:pointer;min-width:0"><div class="t" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(e.n)}</div><div class="s num">${fmt(e.kcal*e.q)} kcal · ${r0(e.p*e.q)} g protein</div></div>
+      ${list.length?`<div class="list">${list.map((e,i)=>`<div class="li">${e.photo?`<button class="thumb" data-ph="${esc(e.photo)}" aria-label="View photo"></button>`:''}<div class="grow" data-einfo="${i}" style="cursor:pointer;min-width:0"><div class="t" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(e.n)}</div><div class="s num">${fmt(e.kcal*e.q)} kcal · ${r0(e.p*e.q)} g protein</div></div><button class="icon-btn" data-edit="${i}" aria-label="Edit ${esc(e.n)}" style="width:38px;height:38px">${ic('edit',16)}</button>
         <div class="row" style="gap:6px"><button class="icon-btn" style="width:38px;height:38px" data-q="${i}" data-d="-0.5" aria-label="Less">−</button><b style="min-width:34px;text-align:center">${e.q}×</b><button class="icon-btn" style="width:38px;height:38px" data-q="${i}" data-d="0.5" aria-label="More">+</button></div></div>`).join('')}</div>`
       :`<div class="empty"><span class="tile" style="background:${GR.main}">${ic('meals')}</span><b>Nothing logged</b><div class="sm">Tap Add food to start.</div></div>`}
     </div>
@@ -1207,7 +1210,8 @@ function renderLog(){
   $('#dp').onclick=()=>{const d=new Date(day+'T12:00:00');d.setDate(d.getDate()-1);logDayUI=dkey(d);renderLog()};
   $('#dn').onclick=()=>{const d=new Date(day+'T12:00:00');d.setDate(d.getDate()+1);if(dkey(d)<=today){logDayUI=dkey(d);renderLog()}};
   $('#add').onclick=()=>openAddSheet(day);
-  el.querySelectorAll('[data-einfo]').forEach(b=>b.onclick=()=>{const e=list[+b.dataset.einfo];const base=DB.find(x=>x.n===e.n.replace(/ \((home-made|shop-bought)\)$/,''))||{};openFoodInfo(Object.assign({},base,e),e.q)});
+  el.querySelectorAll('[data-einfo]').forEach(b=>b.onclick=()=>{const i=+b.dataset.einfo,e=list[i];const base=DB.find(x=>x.n===e.n.replace(/ \((home-made|shop-bought)\)$/,''))||{};openFoodInfo(Object.assign({},base,e),e.q,{edit:()=>editEntry(day,i),del:()=>{if(!confirm('Remove “'+e.n+'” from this day?'))return;logs[day].splice(i,1);store.set('pf_logs',logs);closeSheet();toast('Removed');rerender()}})});
+  el.querySelectorAll('[data-edit]').forEach(b=>b.onclick=ev=>{ev.stopPropagation();editEntry(day,+b.dataset.edit)});
   el.querySelectorAll('[data-ph]').forEach(b=>{photoURL(b.dataset.ph).then(u=>{if(u)b.innerHTML=`<img src="${u}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:16px">`});b.onclick=()=>viewPhoto(b.dataset.ph)});
   el.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{const a=logs[day],i=+b.dataset.q;a[i].q=Math.round((a[i].q+ +b.dataset.d)*2)/2;if(a[i].q<=0)a.splice(i,1);store.set('pf_logs',logs);buzz();renderLog()});
 }
@@ -1244,6 +1248,26 @@ function openAddSheet(day){
   });
 }
 function rerender(){show(current)}
+function editEntry(day,i){
+  const e=logs[day][i];if(!e)return;const old=e.n;
+  openSheet(`<div class="row between" style="margin-bottom:12px"><h2>Edit food</h2><button class="icon-btn" id="ex" aria-label="Close">${ic('x',18)}</button></div>
+    <label class="field"><span>Name</span><input class="input" id="e-n" value="${esc(e.n)}" maxlength="60"></label>
+    <div class="xs faint" style="font-weight:700;margin:4px 4px 8px">Per serving</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+      ${[['k','Calories (kcal)',e.kcal],['p','Protein g',e.p],['c','Carbs g',e.c],['f','Fat g',e.f]].map(x=>`<label class="field" style="margin:0"><span>${x[1]}</span><input class="input" id="e-${x[0]}" type="number" inputmode="decimal" value="${r0(x[2])}"></label>`).join('')}
+    </div>
+    <label class="field" style="margin-top:12px"><span>Servings</span><input class="input" id="e-q" type="number" inputmode="decimal" step="0.5" value="${e.q}"></label>
+    ${e.photo?'<p class="xs muted" style="margin:-4px 4px 12px">SimpleMeal will remember this name for similar photos.</p>':''}
+    <div class="row"><button class="btn grow" id="e-save">${ic('check',18,2.4)}Save</button><button class="icon-btn" id="e-del" aria-label="Delete" style="width:54px;height:54px;color:var(--danger)">${ic('trash',20)}</button></div>`,()=>{
+    $('#ex').onclick=closeSheet;setTimeout(()=>{const n=$('#e-n');n.focus();n.select()},350);
+    $('#e-save').onclick=async()=>{const v=id=>parseFloat($('#e-'+id).value);const n=$('#e-n').value.trim()||old;
+      Object.assign(e,{n,kcal:Math.max(0,v('k')||0),p:Math.max(0,v('p')||0),c:Math.max(0,v('c')||0),f:Math.max(0,v('f')||0),q:Math.max(.5,v('q')||1)});
+      store.set('pf_logs',logs);
+      if(e.photo){const m=await PDB.memGet(e.photo);if(m&&m.items){const it=m.items.find(x=>x.f&&x.f.n===old)||m.items[0];if(it){it.f=Object.assign({},it.f,{n,kcal:e.kcal,p:e.p,c:e.c,f:e.f});it.q=e.q;PDB.remember(e.photo,m)}}}
+      closeSheet();buzz(12);toast('Saved');rerender()};
+    $('#e-del').onclick=()=>{if(!confirm('Remove “'+e.n+'” from this day?'))return;logs[day].splice(i,1);store.set('pf_logs',logs);closeSheet();toast('Removed');rerender()};
+  });
+}
 function junkAsk(day,f){
   openSheet(`<h2>${esc(f.n)}</h2><p class="muted sm" style="margin:6px 0 14px">Home-made or from a shop?</p>
     <div class="opts two"><button class="opt col" id="jh"><span class="tile" style="background:${GR.mint}">${ic('home')}</span><span class="t">Home-made</span></button><button class="opt col" id="js"><span class="tile" style="background:${GR.rose}">${ic('meals')}</span><span class="t">Shop / restaurant</span></button></div>`,()=>{
