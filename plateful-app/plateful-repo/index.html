@@ -359,8 +359,9 @@ body.nonum .num{display:none!important}
 (function(){
 "use strict";
 const APP_VERSION='__APP_VERSION__';
-const RELEASE='1.8.1';
+const RELEASE='1.8.2';
 const CHANGELOG=[
+  ['1.8.2','Rescan button on photo results.'],
   ['1.8.1','Sharper photo scanning, clearer suggestions, scanner status in Me.'],
   ['1.8','New food scanner knows 2,000+ dishes incl. Indian. Doctor reports. Then-vs-now comparison. Daily meal variety.'],
   ['1.7','Safety first: consent, doctor-first plan, food info and grades, label check, local tips, 12-hour time, vegan fixes.'],
@@ -1118,10 +1119,10 @@ function openPhotoSheet(day,blob){
     };
     drawRes();drawPicked();$('#pq').oninput=drawRes;
     let scanVec=null;
-    const box=$('#ai'),setBox=(grad,icn,title,sub,badge)=>{if(!$('#ai'))return;box.innerHTML=`<span class="tile sm" style="background:${grad}">${ic(icn,18,2.2)}</span><div class="grow"><b>${title}</b><div class="xs muted">${sub}</div></div>${badge?`<span class="badge">${badge}</span>`:''}`};
+    const box=$('#ai'),setBox=(grad,icn,title,sub,badge)=>{if(!$('#ai'))return;box.innerHTML=`<span class="tile sm" style="background:${grad}">${ic(icn,18,2.2)}</span><div class="grow"><b>${title}</b><div class="xs muted">${sub}</div></div>${badge==='Scan'?`<button class="btn small soft" id="rescan" style="min-height:38px;padding:0 12px">${ic('swap',15,2.2)}Rescan</button>`:badge?`<span class="badge" style="background:transparent;color:var(--muted);border:1px solid var(--hair)">${badge}</span>`:''}`};
     const fill=(arr)=>{arr.forEach(x=>picked.push({f:x.f,q:x.q||1,ai:true}));drawPicked();buzz(15)};
     if(!SCAN.ready())setBox(GR.main,'spark',store.get('pf_scanner',0)===2?'Scanning your photo…':'Downloading the food scanner…',store.get('pf_scanner',0)===2?'Looking for foods':'One-time download (about 21 MB), then it works offline');
-    (async()=>{
+    const runScan=async()=>{
       let scan=null,scanErr='';try{scan=await scanPhoto(blob);scanVec=scan.vec}catch(e){scanErr=String(e&&e.message||e).slice(0,80)}
       // 1) Your own memory first
       if(scan){const mem=await PDB.memories();let best=null,bs=0;const q=qv(scan.vec);mem.forEach(m=>{const v=sim(q,m.vec);if(v>bs){bs=v;best=m}});
@@ -1132,8 +1133,8 @@ function openPhotoSheet(day,blob){
       if(scan){const top=scan.preds;
         if(top[0]&&top[0].p>=0.45){const sure=[top[0]].concat(top.slice(1).filter(x=>x.p>=0.35));fill(sure.map(x=>({f:estimateDish(x.name)})));
           const alts=top.slice(1).filter(x=>!sure.includes(x)).slice(0,3);
-          if(alts.length)box.insertAdjacentHTML('afterend',`<div class="xs muted" style="margin:-4px 2px 6px;font-weight:700">Not right? It could be:</div><div class="chips" id="alts" style="margin-bottom:14px">${alts.map((x,i)=>`<button class="chip" data-a="${i}">${ic('swap',14,2.2)}${esc(x.name)}</button>`).join('')}</div>`);
-          const al=$('#alts');if(al)al.onclick=e=>{const g=e.target.closest('[data-a]');if(!g)return;const i=picked.findIndex(p=>p.ai);const it={f:estimateDish(alts[+g.dataset.a].name),q:1,ai:true};if(i>=0)picked.splice(i,1,it);else picked.push(it);drawPicked();buzz(10);toast('Changed to '+it.f.n)};
+          if(alts.length)box.insertAdjacentHTML('afterend',`<div class="xs muted" style="margin:-4px 2px 6px;font-weight:700">Something else on the plate? Tap to add (remove wrong ones with ×):</div><div class="chips" id="alts" style="margin-bottom:14px">${alts.map((x,i)=>`<button class="chip" data-a="${i}">${ic('plus',14,2.4)}${esc(x.name)}</button>`).join('')}</div>`);
+          const al=$('#alts');if(al)al.onclick=e=>{const g=e.target.closest('[data-a]');if(!g)return;const it={f:estimateDish(alts[+g.dataset.a].name),q:1,ai:true};picked.push(it);g.remove();drawPicked();buzz(10);toast('Added '+it.f.n)};
           setBox(GR.main,'spark','Found '+sure.map(x=>x.name).join(' + '),`${Math.round(top[0].p*100)}% sure. Portions are typical estimates; edit if needed.`,'Scan');$('#ph-sub').textContent='Fix anything that’s wrong. SimpleMeal will remember.';return}
         const opts=top.slice(0,4);
         if(opts.length){setBox(GR.sun,'search','Not fully sure. Is it one of these?','Tap the right dish below, or search. SimpleMeal will remember.');
@@ -1141,7 +1142,12 @@ function openPhotoSheet(day,blob){
           $('#guess').onclick=e=>{const g=e.target.closest('[data-g]');if(!g)return;picked.push({f:estimateDish(opts[+g.dataset.g].name),q:1,ai:true});g.remove();drawPicked();buzz(10)};return}
         setBox(GR.sun,'spark','New meal for SimpleMeal','Tap what’s in it. Next time it will recognise it.');return}
       setBox(GR.rose,'x','Scanner couldn’t start',(navigator.onLine?'Try again in a moment. ':'You’re offline: it needs internet the first time. ')+(scanErr?'('+esc(scanErr)+') ':'')+'You can tap foods below.');
-    })();
+    };
+    runScan();
+    s.addEventListener('click',e=>{if(!e.target.closest('#rescan'))return;
+      for(let i=picked.length-1;i>=0;i--)if(picked[i].ai)picked.splice(i,1);
+      ['#alts','#guess'].forEach(q=>{const el=$(q);if(el){const prev=el.previousElementSibling;if(prev&&prev.classList.contains('xs'))prev.remove();el.remove()}});
+      drawPicked();setBox(GR.main,'spark','Scanning again…','Looking at the photo once more');buzz(8);runScan()});
     s._learn=()=>scanVec;
     const save=async(only)=>{const id='p'+Date.now().toString(36);
       try{await PDB.put(id,blob)}catch(e){toast('Couldn’t save the photo on this device');return}
