@@ -1,0 +1,29 @@
+name: Send reminders
+
+# Checks every 30 minutes and sends any reminders from reminders.json that are due.
+# Run it by hand from the Actions tab to send a test notification.
+on:
+  schedule:
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+
+defaults:
+  run:
+    working-directory: plateful-app/plateful-repo
+
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install --no-audit --no-fund
+      - name: Send due reminders (or a test when run by hand)
+        run: node scripts/send-push.mjs ${{ github.event_name == 'workflow_dispatch' && 'test' || 'reminders' }}
+        env:
+          VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          VAPID_SUBJECT: ${{ secrets.VAPID_SUBJECT }}
+          PUSH_SUBSCRIPTION: ${{ secrets.PUSH_SUBSCRIPTION }}
