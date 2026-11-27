@@ -1,0 +1,75 @@
+name: Deploy Plateful
+
+# Runs every time you change the app on the main branch.
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'plateful-app/plateful-repo/reminders.json'
+      - 'plateful-app/plateful-repo/README.md'
+      - '.keepalive'
+      - 'plateful-app/plateful-repo/scripts/**'
+      - '.github/workflows/reminders.yml'
+      - '.github/workflows/keepalive.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: plateful-app/plateful-repo
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build site with a new version number
+        env:
+          COMMIT_MSG: ${{ github.event.head_commit.message }}
+        run: |
+          VERSION="$(date -u +%Y.%m.%d.%H%M)-${GITHUB_SHA::7}"
+          mkdir -p _site
+          cp -r index.html manifest.webmanifest sw.js config.js icons _site/
+          sed -i "s/__APP_VERSION__/${VERSION}/g" _site/sw.js _site/index.html
+          NOTE="$(printf '%s' "${COMMIT_MSG:-Manual update}" | head -n1)"
+          node -e 'require("fs").writeFileSync("_site/version.json", JSON.stringify({version:process.argv[1], notes:process.argv[2], date:new Date().toISOString()}, null, 2))' "$VERSION" "$NOTE"
+          touch _site/.nojekyll
+          echo "Built version $VERSION"
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: plateful-app/plateful-repo/_site
+      - id: deployment
+        uses: actions/deploy-pages@v4
+
+  notify:
+    needs: deploy
+    runs-on: ubuntu-latest
+    if: ${{ !contains(github.event.head_commit.message, '[no notify]') }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install --no-audit --no-fund
+      - name: Send "Plateful was updated" notification
+        run: node scripts/send-push.mjs update
+        env:
+          VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          VAPID_SUBJECT: ${{ secrets.VAPID_SUBJECT }}
+          PUSH_SUBSCRIPTION: ${{ secrets.PUSH_SUBSCRIPTION }}
+          UPDATE_NOTE: ${{ github.event.head_commit.message }}
