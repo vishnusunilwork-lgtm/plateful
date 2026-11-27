@@ -1,5 +1,5 @@
 // Public settings for Plateful. The public key is safe to share.
 // Its matching private key belongs only in GitHub secrets.
 window.PLATEFUL_CONFIG = {
-  vapidPublicKey: "BEofU4yLvjzrdG9SnwLev8he4aYYwk-b00af50vHFnpj8ra-_2VhWyRDzWVqdnWiKUwIlKXheQYvgoJyWcMcNmg"
+  vapidPublicKey: "BDk-fkU8UMcd_2_Hbct3vXNxtLEai9rumLehVUjQZbJhyyedAIFYXta2SO7vZy8w52e1azzS7aMullJbMEsTZ8c"
 };
