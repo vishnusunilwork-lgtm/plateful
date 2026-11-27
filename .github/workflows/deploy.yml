@@ -42,6 +42,7 @@ jobs:
           VERSION="$(date -u +%Y.%m.%d.%H%M)-${GITHUB_SHA::7}"
           mkdir -p _site
           cp -r index.html manifest.webmanifest sw.js config.js icons _site/
+          if [ -d models ]; then cp -r models _site/; fi
           sed -i "s/__APP_VERSION__/${VERSION}/g" _site/sw.js _site/index.html
           NOTE="$(printf '%s' "${COMMIT_MSG:-Manual update}" | head -n1)"
           node -e 'require("fs").writeFileSync("_site/version.json", JSON.stringify({version:process.argv[1], notes:process.argv[2], date:new Date().toISOString()}, null, 2))' "$VERSION" "$NOTE"
