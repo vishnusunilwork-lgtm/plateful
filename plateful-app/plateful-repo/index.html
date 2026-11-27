@@ -253,6 +253,12 @@ textarea.input{min-height:110px;padding:14px;font:500 .8rem/1.4 ui-monospace,Men
 .res{max-height:46vh;overflow-y:auto;margin-top:6px}
 .empty{text-align:center;padding:26px 10px;color:var(--muted)}
 .empty .tile{margin:0 auto 12px}
+.ph-hero{width:100%;max-height:36vh;object-fit:cover;border-radius:22px;display:block;margin-bottom:16px;background:var(--hair)}
+.thumb{width:52px;height:52px;border-radius:16px;object-fit:cover;flex:none;background:var(--hair);border:0;padding:0;cursor:zoom-in}
+.picked{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:18px;background:var(--hair);margin-top:8px}
+.qseg{display:inline-flex;border-radius:12px;background:var(--glass-hi);padding:3px}
+.qseg button{appearance:none;border:0;background:none;padding:6px 9px;border-radius:9px;font-weight:700;font-size:.82rem;color:var(--muted)}
+.qseg button.on{background:var(--ink);color:var(--bg)}
 .foot{text-align:center;color:var(--faint);font-size:.76rem;margin-top:22px}
 body.nonum .num{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -593,6 +599,8 @@ const ICONS={
   share:'<path d="M12 3v12M8 7l4-4 4 4"/><path d="M6 11v8a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-8"/>',
   cal:'<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M8 3v4M16 3v4M4 10h16"/>',
   trash:'<path d="M5 7h14M10 7V5h4v2M7 7l1 13h8l1-13"/>',
+  camera:'<path d="M4 8.5h3l2-3h6l2 3h3V19H4z"/><circle cx="12" cy="13" r="3.5"/>',
+  image:'<rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="m4 17 5-5 4 4 2-2 5 5"/>',
   cloud:'<path d="M7 18a4.5 4.5 0 0 1-.5-9A6 6 0 0 1 18 8.5a4.8 4.8 0 0 1-.5 9.5z"/>',
 };
 const ic=(n,s=22,w=1.9)=>`<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n]||''}</svg>`;
@@ -780,7 +788,53 @@ function renderMeals(){
 
 /* ---------- LOG ---------- */
 let logDayUI=dkey(new Date());
-function addEntry(day,f,q=1){logs[day]=logs[day]||[];logs[day].push({n:f.n,kcal:f.kcal,p:f.p,c:f.c,f:f.f,fib:f.fib||0,q});store.set('pf_logs',logs)}
+function addEntry(day,f,q=1){logs[day]=logs[day]||[];const e={n:f.n,kcal:f.kcal,p:f.p,c:f.c,f:f.f,fib:f.fib||0,q};if(f.photo)e.photo=f.photo;logs[day].push(e);store.set('pf_logs',logs)}
+/* ---------- Photos (stored on this device) ---------- */
+const PDB={db:null,
+  open(){return this.db?Promise.resolve(this.db):new Promise((res,rej)=>{const r=indexedDB.open('simplemeal',1);r.onupgradeneeded=()=>r.result.createObjectStore('photos');r.onsuccess=()=>{this.db=r.result;res(this.db)};r.onerror=()=>rej(r.error)})},
+  async put(id,blob){const db=await this.open();return new Promise((res,rej)=>{const tx=db.transaction('photos','readwrite');tx.objectStore('photos').put(blob,id);tx.oncomplete=()=>res();tx.onerror=()=>rej(tx.error)})},
+  async get(id){try{const db=await this.open();return await new Promise(res=>{const q=db.transaction('photos').objectStore('photos').get(id);q.onsuccess=()=>res(q.result||null);q.onerror=()=>res(null)})}catch(e){return null}},
+  async del(id){try{const db=await this.open();db.transaction('photos','readwrite').objectStore('photos').delete(id)}catch(e){}}
+};
+const photoURLs={};
+async function photoURL(id){if(photoURLs[id])return photoURLs[id];const b=await PDB.get(id);if(!b)return null;return photoURLs[id]=URL.createObjectURL(b)}
+function shrinkPhoto(file,max=1000){return new Promise((res,rej)=>{const img=new Image(),u=URL.createObjectURL(file);
+  img.onload=()=>{const k=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight)),cv=document.createElement('canvas');cv.width=Math.round(img.naturalWidth*k);cv.height=Math.round(img.naturalHeight*k);cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);URL.revokeObjectURL(u);cv.toBlob(b=>b?res(b):rej(new Error('photo')),'image/jpeg',.82)};
+  img.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('photo'))};img.src=u})}
+function openPhotoSheet(day,blob){
+  const url=URL.createObjectURL(blob),picked=[];
+  openSheet(`<img class="ph-hero" src="${url}" alt="Your meal photo">
+    <h2>What’s on the plate?</h2><p class="sm muted" style="margin:4px 0 12px">Tap each food you see.</p>
+    <div class="search">${ic('search',20)}<input class="input" id="pq" type="search" placeholder="Search: rice, dal, egg…" autocomplete="off"></div>
+    <div id="pk"></div><div class="res list" id="pr" style="max-height:30vh"></div>
+    <div class="row" style="margin-top:14px"><button class="btn soft grow" id="ph-only">${ic('image',18)}Photo only</button><button class="btn grow" id="ph-save" disabled style="opacity:.45">${ic('check',18,2.4)}Save</button></div>`,s=>{
+    const drawPicked=()=>{
+      $('#pk').innerHTML=picked.map((x,i)=>`<div class="picked"><div class="grow" style="min-width:0"><div style="font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.f.n)}</div><div class="xs muted num">${fmt(x.f.kcal*x.q)} kcal</div></div>
+        <div class="qseg">${[.5,1,1.5,2].map(q=>`<button data-pq="${i}" data-v="${q}" class="${x.q===q?'on':''}">${q===.5?'½':q===1.5?'1½':q}</button>`).join('')}</div>
+        <button class="icon-btn" style="width:34px;height:34px" data-pdel="${i}" aria-label="Remove">${ic('x',14)}</button></div>`).join('');
+      const b=$('#ph-save');b.disabled=!picked.length;b.style.opacity=picked.length?1:.45;
+      s.querySelectorAll('[data-pq]').forEach(e=>e.onclick=()=>{picked[+e.dataset.pq].q=+e.dataset.v;buzz(5);drawPicked()});
+      s.querySelectorAll('[data-pdel]').forEach(e=>e.onclick=()=>{picked.splice(+e.dataset.pdel,1);drawPicked()});
+    };
+    const drawRes=()=>{const q=$('#pq').value.trim().toLowerCase(),fr=freqFoods(6);
+      const items=q?DB.filter(f=>f.n.toLowerCase().includes(q)).slice(0,20):fr.map(findFood).filter(Boolean).concat(DB.slice(0,8)).slice(0,10);
+      $('#pr').innerHTML=items.map(f=>`<div class="li"><div class="grow"><div class="t">${esc(f.n)}</div><div class="s">${esc(f.srv||'1 serving')}<span class="num"> · ${f.kcal} kcal</span></div></div><button class="icon-btn on" data-pf="${esc(f.n)}" aria-label="Add ${esc(f.n)}">${ic('plus',20,2.4)}</button></div>`).join('')||'<div class="empty">No match</div>';
+      s.querySelectorAll('[data-pf]').forEach(e=>e.onclick=()=>{const f=findFood(e.dataset.pf);if(f){picked.push({f,q:1});buzz(8);drawPicked()}});
+    };
+    drawRes();drawPicked();$('#pq').oninput=drawRes;
+    const save=async(only)=>{const id='p'+Date.now().toString(36);
+      try{await PDB.put(id,blob)}catch(e){toast('Couldn’t save the photo on this device');return}
+      if(only)addEntry(day,{n:'Meal photo',kcal:0,p:0,c:0,f:0,photo:id});
+      else picked.forEach(x=>addEntry(day,Object.assign({},x.f,{photo:id}),x.q));
+      URL.revokeObjectURL(url);closeSheet();buzz(15);toast(only?'Photo saved':'Meal saved with photo');rerender()};
+    $('#ph-save').onclick=()=>save(false);$('#ph-only').onclick=()=>save(true);
+  });
+}
+async function handlePhotoInput(day,input){
+  const file=input.files&&input.files[0];input.value='';if(!file)return;
+  try{const blob=await shrinkPhoto(file);openPhotoSheet(day,blob)}catch(e){toast('That photo couldn’t be opened. Try another.')}
+}
+function viewPhoto(id){photoURL(id).then(u=>{if(!u){toast('Photo not found on this device');return}openSheet(`<img class="ph-hero" src="${u}" alt="Meal photo" style="max-height:62vh"><button class="btn soft wide" id="pvx">Close</button>`,()=>{$('#pvx').onclick=closeSheet})})}
 function renderLog(){
   const el=$('#s-log'),c=C(),day=logDayUI,today=dkey(new Date()),t=totals(day),list=logs[day]||[];
   el.innerHTML=`
@@ -789,9 +843,9 @@ function renderLog(){
     <div class="glass card tight row num" style="justify-content:space-around;text-align:center">
       ${[['Calories',t.kcal,c.target,''],['Protein',t.p,c.pro,' g'],['Carbs',t.c,c.carb,' g'],['Fat',t.f,c.fat,' g']].map(x=>`<div><div style="font:600 1.1rem Sora,sans-serif">${fmt(x[1])}</div><div class="xs muted" style="font-weight:700">${x[0]}</div></div>`).join('')}
     </div>
-    <button class="btn wide" id="add">${ic('search',20)}Add food</button>
+    <button class="btn wide" id="add">${ic('camera',20)}Add food or photo</button>
     <div class="glass card" style="padding:6px 18px">
-      ${list.length?`<div class="list">${list.map((e,i)=>`<div class="li"><div class="grow"><div class="t" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(e.n)}</div><div class="s num">${fmt(e.kcal*e.q)} kcal · ${r0(e.p*e.q)} g protein</div></div>
+      ${list.length?`<div class="list">${list.map((e,i)=>`<div class="li">${e.photo?`<button class="thumb" data-ph="${esc(e.photo)}" aria-label="View photo"></button>`:''}<div class="grow"><div class="t" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(e.n)}</div><div class="s num">${fmt(e.kcal*e.q)} kcal · ${r0(e.p*e.q)} g protein</div></div>
         <div class="row" style="gap:6px"><button class="icon-btn" style="width:38px;height:38px" data-q="${i}" data-d="-0.5" aria-label="Less">−</button><b style="min-width:34px;text-align:center">${e.q}×</b><button class="icon-btn" style="width:38px;height:38px" data-q="${i}" data-d="0.5" aria-label="More">+</button></div></div>`).join('')}</div>`
       :`<div class="empty"><span class="tile" style="background:${GR.main}">${ic('meals')}</span><b>Nothing logged</b><div class="sm">Tap Add food to start.</div></div>`}
     </div>
@@ -799,12 +853,17 @@ function renderLog(){
   $('#dp').onclick=()=>{const d=new Date(day+'T12:00:00');d.setDate(d.getDate()-1);logDayUI=dkey(d);renderLog()};
   $('#dn').onclick=()=>{const d=new Date(day+'T12:00:00');d.setDate(d.getDate()+1);if(dkey(d)<=today){logDayUI=dkey(d);renderLog()}};
   $('#add').onclick=()=>openAddSheet(day);
+  el.querySelectorAll('[data-ph]').forEach(b=>{photoURL(b.dataset.ph).then(u=>{if(u)b.innerHTML=`<img src="${u}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:16px">`});b.onclick=()=>viewPhoto(b.dataset.ph)});
   el.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{const a=logs[day],i=+b.dataset.q;a[i].q=Math.round((a[i].q+ +b.dataset.d)*2)/2;if(a[i].q<=0)a.splice(i,1);store.set('pf_logs',logs);buzz();renderLog()});
 }
 function openAddSheet(day){
   const freq=freqFoods(8);
   openSheet(`<div class="row between" style="margin-bottom:14px"><h2>Add food</h2><button class="icon-btn" id="sx" aria-label="Close">${ic('x',18)}</button></div>
-    <div class="search">${ic('search',20)}<input class="input" id="sq" type="search" placeholder="Rice, egg, dal, pizza…" autocomplete="off" autofocus></div>
+    <div class="opts two" style="margin-bottom:14px">
+      <label class="opt col" style="cursor:pointer;min-height:0"><span class="tile" style="background:${GR.main}">${ic('camera')}</span><span class="t">Take photo</span><input type="file" accept="image/*" capture="environment" id="ph-cam" class="hide"></label>
+      <label class="opt col" style="cursor:pointer;min-height:0"><span class="tile" style="background:${GR.dusk}">${ic('image')}</span><span class="t">Choose photo</span><input type="file" accept="image/*" id="ph-pick" class="hide"></label>
+    </div>
+    <div class="search">${ic('search',20)}<input class="input" id="sq" type="search" placeholder="Or search: rice, egg, dal…" autocomplete="off"></div>
     ${freq.length?`<div class="xs faint" style="font-weight:700;margin:16px 4px 8px">Your usuals</div><div class="chips">${freq.map(n=>`<button class="chip" data-f="${esc(n)}">${esc(n.length>24?n.slice(0,22)+'…':n)}</button>`).join('')}</div>`:''}
     <div class="res list" id="sr"></div>
     <details class="fold"><summary><span class="tile sm" style="background:${GR.dusk}">${ic('edit',18)}</span><b>Custom food</b><span class="chev">${ic('right',18)}</span></summary>
@@ -817,6 +876,7 @@ function openAddSheet(day){
       $('#sr').innerHTML=items.length?items.map(f=>`<div class="li"><div class="grow"><div class="t">${esc(f.n)}</div><div class="s">${esc(f.srv)}<span class="num"> · ${f.kcal} kcal</span></div></div><button class="icon-btn on" data-f="${esc(f.n)}" aria-label="Add ${esc(f.n)}">${ic('plus',20,2.4)}</button></div>`).join(''):'<div class="empty">No match. Add a custom food.</div>';
     };
     draw();$('#sq').oninput=draw;$('#sx').onclick=closeSheet;
+    $('#ph-cam').onchange=e=>handlePhotoInput(day,e.target);$('#ph-pick').onchange=e=>handlePhotoInput(day,e.target);
     s.onclick=e=>{const b=e.target.closest('[data-f]');if(!b)return;const f=findFood(b.dataset.f);if(!f)return;addEntry(day,f);buzz(15);toast('Added '+f.n);rerender()};
     $('#cadd').onclick=()=>{const n=$('#cn').value.trim(),k=parseFloat($('#ck').value);if(!n||!(k>=0)){$('#cn').focus();return}
       addEntry(day,{n,kcal:k,p:parseFloat($('#cp').value)||0,c:parseFloat($('#cc').value)||0,f:parseFloat($('#cf').value)||0});closeSheet();toast('Added '+n);rerender()};
