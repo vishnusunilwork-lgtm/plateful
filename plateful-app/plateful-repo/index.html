@@ -359,8 +359,9 @@ body.nonum .num{display:none!important}
 (function(){
 "use strict";
 const APP_VERSION='__APP_VERSION__';
-const RELEASE='1.8';
+const RELEASE='1.8.1';
 const CHANGELOG=[
+  ['1.8.1','Sharper photo scanning, clearer suggestions, scanner status in Me.'],
   ['1.8','New food scanner knows 2,000+ dishes incl. Indian. Doctor reports. Then-vs-now comparison. Daily meal variety.'],
   ['1.7','Safety first: consent, doctor-first plan, food info and grades, label check, local tips, 12-hour time, vegan fixes.'],
   ['1.6','Built-in food scanner that learns your meals. Animated DNA.'],
@@ -1052,9 +1053,14 @@ const SCAN={model:null,loading:null,
 function blobImg(blob){return new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=rej;im.src=URL.createObjectURL(blob)})}
 async function scanPhoto(blob){
   const m=await SCAN.load(),img=await blobImg(blob);
-  const cats=m.classify(img).classifications[0].categories.filter(c=>c.index>0);URL.revokeObjectURL(img.src);
-  const vec={};cats.forEach(c=>{if(c.score>0.002)vec[c.index]=Math.round(c.score*1000)/1000});
-  return{vec,preds:cats.slice(0,5).map(c=>({name:c.displayName||c.categoryName,p:c.score}))};
+  const w=img.naturalWidth,h=img.naturalHeight,runs=[img];
+  for(const f of [.72,.5]){const sz=Math.min(w,h)*f,cv=document.createElement('canvas');cv.width=cv.height=Math.min(480,Math.round(sz));cv.getContext('2d').drawImage(img,(w-sz)/2,(h-sz)/2,sz,sz,0,0,cv.width,cv.height);runs.push(cv)}
+  const agg={},sum={},names={};
+  runs.forEach(src=>m.classify(src).classifications[0].categories.forEach(c=>{if(c.index>0){agg[c.index]=Math.max(agg[c.index]||0,c.score);sum[c.index]=(sum[c.index]||0)+c.score/runs.length;names[c.index]=c.displayName||c.categoryName}}));
+  URL.revokeObjectURL(img.src);
+  const order=Object.keys(agg).sort((x,y)=>agg[y]-agg[x]);
+  const vec={};Object.keys(sum).forEach(k=>{if(sum[k]>0.002)vec[k]=Math.round(sum[k]*1000)/1000});
+  return{vec,preds:order.slice(0,6).map(k=>({name:names[k],p:agg[k]}))};
 }
 function sim(a,b){if(Array.isArray(a)||Array.isArray(b))return 0;let d=0,na=0,nb=0;for(const k in a){na+=a[k]*a[k];if(b[k])d+=a[k]*b[k]}for(const k in b)nb+=b[k]*b[k];return na&&nb?d/Math.sqrt(na*nb):0}
 const qv=v=>v;
@@ -1071,7 +1077,7 @@ const DISH=[
  [/chapati|roti|phulka/i,'1 piece',100,4,20,1,3,'vegan'],[/samosa/i,'1 piece',260,4,24,17,2,'veg'],[/pakora|bhaji|bajji/i,'5 pieces',250,6,22,15,3,'vegan'],[/pav bhaji/i,'1 plate',450,11,60,18,8,'veg'],
  [/avial|aviyal/i,'1 bowl',180,4,14,12,5,'veg'],[/thoran/i,'1 bowl',140,4,12,9,5,'vegan'],[/kheer|payasam/i,'1 bowl',280,7,42,9,0,'veg'],[/gulab jamun/i,'2 pieces',300,4,44,12,0,'veg'],
  [/jalebi/i,'100 g',380,3,60,15,0,'veg'],[/halwa|halva/i,'1 bowl',350,5,45,17,2,'veg'],[/laddu|ladoo/i,'1 piece',180,3,24,8,1,'veg'],
- [/omelet|omelette/i,'2 eggs',190,13,2,15,0,'veg'],[/egg/i,'2 eggs',150,12,1,10,0,'veg'],[/pizza/i,'1 slice',285,12,36,10,2,'veg'],[/burger/i,'1 burger',500,25,40,26,2,'omni'],
+ [/omelet|omelette/i,'2 eggs',190,13,2,15,0,'veg'],[/egg/i,'2 eggs',150,12,1,10,0,'veg'],[/pizza|pepperoni|margherita/i,'1 slice',285,12,36,10,2,'veg'],[/burger/i,'1 burger',500,25,40,26,2,'omni'],
  [/sandwich/i,'1 sandwich',350,15,40,13,4,'veg'],[/salad/i,'1 bowl',150,4,12,9,4,'vegan'],[/soup/i,'1 bowl',150,6,18,5,4,'vegan'],[/noodle|ramen|chow mein|hakka/i,'1 plate',450,15,60,16,3,'veg'],
  [/pasta|spaghetti|macaroni|lasagn/i,'1 plate',420,15,60,13,4,'veg'],[/cake|brownie|pastry|muffin|tart|pie/i,'1 slice',350,4,50,15,1,'veg'],[/ice cream|kulfi|gelato/i,'1 scoop',200,3,24,11,0,'veg'],
  [/fries|chips/i,'medium',365,4,48,17,4,'vegan'],[/curry/i,'1 bowl',300,15,15,20,3,'veg'],[/bread|toast/i,'2 slices',200,8,34,3,4,'vegan'],[/banana/i,'1 medium',105,1,27,0,3,'vegan'],
@@ -1116,7 +1122,7 @@ function openPhotoSheet(day,blob){
     const fill=(arr)=>{arr.forEach(x=>picked.push({f:x.f,q:x.q||1,ai:true}));drawPicked();buzz(15)};
     if(!SCAN.ready())setBox(GR.main,'spark',store.get('pf_scanner',0)===2?'Scanning your photo…':'Downloading the food scanner…',store.get('pf_scanner',0)===2?'Looking for foods':'One-time download (about 21 MB), then it works offline');
     (async()=>{
-      let scan=null;try{scan=await scanPhoto(blob);scanVec=scan.vec}catch(e){}
+      let scan=null,scanErr='';try{scan=await scanPhoto(blob);scanVec=scan.vec}catch(e){scanErr=String(e&&e.message||e).slice(0,80)}
       // 1) Your own memory first
       if(scan){const mem=await PDB.memories();let best=null,bs=0;const q=qv(scan.vec);mem.forEach(m=>{const v=sim(q,m.vec);if(v>bs){bs=v;best=m}});
         if(best&&bs>=0.86){fill(best.items.map(it=>({f:it.f,q:it.q})));setBox(GR.dusk,'dna','Recognised from your meals',`Matches a meal you saved on ${niceDate(best.day)}. Edit if needed.`,'Learned');$('#ph-sub').textContent='Adjust if anything changed.';return}}
@@ -1124,14 +1130,17 @@ function openPhotoSheet(day,blob){
       if(CFG.sheetsEndpoint){const r=await analyzePhoto(blob);if(r&&r.items&&r.items.length){fill(r.items.slice(0,8).map(it=>({f:{n:String(it.name||'Food').slice(0,40)+(it.portion?' ('+String(it.portion).slice(0,24)+')':''),srv:it.portion||'',kcal:Math.max(0,r0(+it.kcal||0)),p:r0(+it.protein||0),c:r0(+it.carbs||0),f:r0(+it.fat||0),fib:r0(+it.fiber||0)}})));setBox(GR.main,'spark',`Found ${r.items.length} food${r.items.length>1?'s':''}`,'Check portions before saving.','AI');$('#ph-sub').textContent='Adjust portions, remove or add foods.';return}}
       // 3) On-device food model
       if(scan){const top=scan.preds;
-        if(top[0]&&top[0].p>=0.5){const sure=[top[0]].concat(top.slice(1).filter(x=>x.p>=0.2));fill(sure.map(x=>({f:estimateDish(x.name)})));
+        if(top[0]&&top[0].p>=0.45){const sure=[top[0]].concat(top.slice(1).filter(x=>x.p>=0.35));fill(sure.map(x=>({f:estimateDish(x.name)})));
+          const alts=top.slice(1).filter(x=>!sure.includes(x)).slice(0,3);
+          if(alts.length)box.insertAdjacentHTML('afterend',`<div class="xs muted" style="margin:-4px 2px 6px;font-weight:700">Not right? It could be:</div><div class="chips" id="alts" style="margin-bottom:14px">${alts.map((x,i)=>`<button class="chip" data-a="${i}">${ic('swap',14,2.2)}${esc(x.name)}</button>`).join('')}</div>`);
+          const al=$('#alts');if(al)al.onclick=e=>{const g=e.target.closest('[data-a]');if(!g)return;const i=picked.findIndex(p=>p.ai);const it={f:estimateDish(alts[+g.dataset.a].name),q:1,ai:true};if(i>=0)picked.splice(i,1,it);else picked.push(it);drawPicked();buzz(10);toast('Changed to '+it.f.n)};
           setBox(GR.main,'spark','Found '+sure.map(x=>x.name).join(' + '),`${Math.round(top[0].p*100)}% sure. Portions are typical estimates; edit if needed.`,'Scan');$('#ph-sub').textContent='Fix anything that’s wrong. SimpleMeal will remember.';return}
-        const opts=top.filter(x=>x.p>=0.04).slice(0,4);
-        if(opts.length){setBox(GR.sun,'search','Is it one of these?','Tap the right one, or search below.');
-          box.insertAdjacentHTML('afterend',`<div class="chips" id="guess" style="margin:-4px 0 14px">${opts.map((x,i)=>`<button class="chip" data-g="${i}">${esc(x.name)} <span class="faint xs">${Math.round(x.p*100)}%</span></button>`).join('')}</div>`);
+        const opts=top.slice(0,4);
+        if(opts.length){setBox(GR.sun,'search','Not fully sure. Is it one of these?','Tap the right dish below, or search. SimpleMeal will remember.');
+          box.insertAdjacentHTML('afterend',`<div class="chips" id="guess" style="margin:-4px 0 14px">${opts.map((x,i)=>`<button class="chip" data-g="${i}" style="border-color:var(--a1)">${ic('plus',14,2.4)}${esc(x.name)} <span class="faint xs">${Math.round(x.p*100)}%</span></button>`).join('')}</div>`);
           $('#guess').onclick=e=>{const g=e.target.closest('[data-g]');if(!g)return;picked.push({f:estimateDish(opts[+g.dataset.g].name),q:1,ai:true});g.remove();drawPicked();buzz(10)};return}
         setBox(GR.sun,'spark','New meal for SimpleMeal','Tap what’s in it. Next time it will recognise it.');return}
-      setBox(GR.rose,'x','Scanner couldn’t start','It needs internet the first time. Tap foods below.');
+      setBox(GR.rose,'x','Scanner couldn’t start',(navigator.onLine?'Try again in a moment. ':'You’re offline: it needs internet the first time. ')+(scanErr?'('+esc(scanErr)+') ':'')+'You can tap foods below.');
     })();
     s._learn=()=>scanVec;
     const save=async(only)=>{const id='p'+Date.now().toString(36);
@@ -1525,6 +1534,7 @@ function renderMe(){
         <div class="li"><span class="tile sm" style="background:${GR.main}">${ic('bell',18,2.2)}</span><div class="grow"><div class="t">Notifications</div><div class="s" id="nstat">${notifState==='granted'?'On':notifState==='denied'?'Blocked in phone settings':notifState==='unsupported'?(isIOS&&!standalone?'Install the app first':'Not supported here'):'Off'}</div></div><label class="switch"><input type="checkbox" id="n-on" ${notifState==='granted'?'checked':''} aria-label="Notifications"><i></i></label></div>
         <div class="li"><span class="tile sm" style="background:${GR.sun}">${ic('clock',18,2.2)}</span><div class="grow"><div class="t">Meal reminders</div><div class="s">While the app is open</div></div><label class="switch"><input type="checkbox" id="n-inapp" ${notifOpts.inapp?'checked':''} aria-label="Meal reminders"><i></i></label></div>
         <div class="li"><span class="tile sm" style="background:${GR.rose}">${ic('spark',18,2.2)}</span><div class="grow"><div class="t">Log nudge</div><div class="s">When you leave without logging</div></div><label class="switch"><input type="checkbox" id="n-leave" ${notifOpts.leave?'checked':''} aria-label="Log nudge"><i></i></label></div>
+        <div class="li"><span class="tile sm" style="background:${GR.dusk}">${ic('camera',18,2.2)}</span><div class="grow"><div class="t">Food scanner</div><div class="s" id="scan-st">${store.get('pf_scanner',0)===2?'Ready on this device · knows 2,000+ dishes':'Downloads with your first photo (21 MB)'}</div></div><button class="btn small soft" id="scan-dl">${store.get('pf_scanner',0)===2?'Check':'Get it'}</button></div>
         <button class="li" id="n-cal" style="width:100%;border:0;background:none;text-align:left;border-top:1px solid var(--hair)"><span class="tile sm" style="background:${GR.dusk}">${ic('cal',18,2.2)}</span><div class="grow"><div class="t">Add reminders to calendar</div><div class="s">Works when the app is closed</div></div><span class="faint">${ic('right',18)}</span></button>
         <button class="li" id="n-push" style="width:100%;border:0;background:none;text-align:left;border-top:1px solid var(--hair)"><span class="tile sm" style="background:${GR.water}">${ic('cloud',18,2.2)}</span><div class="grow"><div class="t">Automatic reminders</div><div class="s">Device code & schedule for GitHub</div></div><span class="faint">${ic('right',18)}</span></button>
         <button class="li" id="n-test" style="width:100%;border:0;background:none;text-align:left;border-top:1px solid var(--hair)"><span class="tile sm" style="background:${GR.mint}">${ic('bell',18,2.2)}</span><div class="grow"><div class="t">Send a test notification</div></div><span class="faint">${ic('right',18)}</span></button>
@@ -1546,7 +1556,8 @@ function renderMe(){
   $('#n-on').onchange=async e=>{if(e.target.checked){await enableNotifs()}else{toast('Turn notifications off in your phone settings')};renderMe()};
   $('#n-inapp').onchange=e=>{notifOpts.inapp=e.target.checked;store.set('pf_notif',notifOpts)};
   $('#n-leave').onchange=async e=>{notifOpts.leave=e.target.checked;store.set('pf_notif',notifOpts);if(e.target.checked)await enableNotifs()};
-  $('#n-cal').onclick=calendar;$('#n-push').onclick=openPushSheet;
+  $('#n-cal').onclick=calendar;
+  $('#scan-dl').onclick=async()=>{const st=$('#scan-st');st.textContent='Loading the scanner…';try{await SCAN.load();st.textContent='Ready on this device · knows 2,000+ dishes';toast('Food scanner is ready')}catch(e){st.textContent='Couldn’t load: '+String(e&&e.message||e).slice(0,60)}};$('#n-push').onclick=openPushSheet;
   $('#n-test').onclick=async()=>{if(!(await enableNotifs()))return;notify('SimpleMeal test','Notifications look like this. You’re all set.','./','test')&&toast('Test sent')};
 }
 const GUIDES=[
