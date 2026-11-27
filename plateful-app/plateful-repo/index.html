@@ -154,6 +154,7 @@ button{cursor:pointer}
 .ring-arc{transition:stroke-dashoffset .9s cubic-bezier(.2,.8,.2,1)}
 .macro{display:grid;grid-template-columns:28px 1fr;gap:10px;align-items:center}
 .macro+.macro{margin-top:12px}
+.macro .row span{white-space:nowrap}
 .mi{width:28px;height:28px;border-radius:9px;display:grid;place-items:center;color:#fff}
 .bar{height:8px;border-radius:99px;background:var(--hair);overflow:hidden;margin-top:5px}
 .bar i{display:block;height:100%;border-radius:99px;transition:width .8s cubic-bezier(.2,.8,.2,1)}
@@ -289,6 +290,7 @@ textarea.input{min-height:110px;padding:14px;font:500 .8rem/1.4 ui-monospace,Men
 .avatar img,.av-big img{width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block}
 .av-big{position:relative;width:72px;height:72px;border-radius:24px;background:var(--grad);color:#fff;display:grid;place-items:center;font:600 1.6rem "Sora",sans-serif;border:0;padding:0;flex:none}
 .av-cam{position:absolute;right:-4px;bottom:-4px;width:28px;height:28px;border-radius:10px;background:var(--glass-hi);color:var(--ink);display:grid;place-items:center;border:1px solid var(--hair);box-shadow:var(--shadow)}
+.ver{appearance:none;border:1px solid var(--hair);background:var(--glass-hi);color:var(--muted);font:700 .7rem "Manrope",sans-serif;padding:3px 8px;border-radius:99px;margin-left:6px;vertical-align:middle;cursor:pointer}
 .foot{text-align:center;color:var(--faint);font-size:.76rem;margin-top:22px}
 body.nonum .num{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -327,6 +329,16 @@ body.nonum .num{display:none!important}
 (function(){
 "use strict";
 const APP_VERSION='__APP_VERSION__';
+const RELEASE='1.5';
+const CHANGELOG=[
+  ['1.5','Your data is now protected from being erased. Version label added.'],
+  ['1.4','AI photo check, profile photo, clear not-a-doctor notices.'],
+  ['1.3','Add food with a photo.'],
+  ['1.2','New name SimpleMeal and a fresh premium design.'],
+  ['1.1','Reminders, notifications and install on home screen.'],
+  ['1.0','First version.']
+];
+function buildDate(){const m=/^(\d{4})\.(\d{2})\.(\d{2})/.exec(APP_VERSION);if(!m)return'';return new Date(+m[1],+m[2]-1,+m[3]).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'})}
 const CFG=window.SIMPLEMEAL_CONFIG||window.NOURI_CONFIG||window.PLATEFUL_CONFIG||{};
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const LB=0.45359237;
@@ -676,6 +688,10 @@ function openSheet(html,onMount){
 }
 function closeSheet(){$('#sheet').classList.remove('on');$('#scrim').classList.remove('on')}
 $('#scrim').onclick=closeSheet;
+function whatsNew(){openSheet(`<div style="text-align:center;margin-bottom:12px"><div style="width:60px;height:60px;margin:0 auto 10px">${LOGO_SVG}</div><h2>SimpleMeal ${RELEASE}</h2>${buildDate()?`<div class="sm muted">Updated ${buildDate()}</div>`:''}</div>
+  <div class="list">${CHANGELOG.map((c,i)=>`<div class="li" style="align-items:flex-start"><span class="badge" style="${i?'background:var(--hair);color:var(--muted)':''}">v${c[0]}</span><div class="grow sm" style="${i?'color:var(--muted)':'font-weight:600'}">${esc(c[1])}</div></div>`).join('')}</div>
+  <button class="btn soft wide" style="margin-top:14px" id="wnx">Close</button>`,()=>{$('#wnx').onclick=closeSheet})}
+document.addEventListener('click',e=>{if(e.target.closest('[data-whatsnew]')){e.stopPropagation();whatsNew()}},true);
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
 
 /* ---------- nav ---------- */
@@ -701,7 +717,7 @@ window.addEventListener('hashchange',()=>{if(profile)show(location.hash.slice(1)
 
 function topBar(sub,title,right){
   const ini=(profile&&profile.name?profile.name.trim()[0]:'N').toUpperCase();
-  return `<header class="top"><div class="grow"><div class="greet">${esc(sub)}</div><div class="title">${esc(title)}</div></div>${right||`<button class="avatar" data-av data-go="me" aria-label="Profile">${avatarURL?`<img src="${avatarURL}" alt="">`:esc(ini)}</button>`}</header>`;
+  return `<header class="top"><div class="grow"><div class="greet">${esc(sub)}<button class="ver" data-whatsnew aria-label="Version ${RELEASE}, see what’s new">v${RELEASE}</button></div><div class="title">${esc(title)}</div></div>${right||`<button class="avatar" data-av data-go="me" aria-label="Profile">${avatarURL?`<img src="${avatarURL}" alt="">`:esc(ini)}</button>`}</header>`;
 }
 function hello(){const h=new Date().getHours();return h<5?'Good night':h<12?'Good morning':h<17?'Good afternoon':'Good evening'}
 function totals(day){const t={kcal:0,p:0,c:0,f:0,fib:0};(logs[day]||[]).forEach(e=>{['kcal','p','c','f','fib'].forEach(k=>t[k]+=(e[k]||0)*e.q)});return t}
@@ -1123,7 +1139,7 @@ function renderMe(){
       <div class="seg" id="theme">${['auto','light','dark'].map(t=>`<button data-t="${t}" class="${theme===t?'on':''}">${t[0].toUpperCase()+t.slice(1)}</button>`).join('')}</div></div>
 
     <div class="note">${ic('shield',20)}<div class="sm"><b>SimpleMeal is an app, not a doctor or dietitian.</b>It gives general guidance only. For medical advice, talk to a qualified professional. Your food log stays on this phone.</div></div>
-    <div class="foot">SimpleMeal${APP_VERSION.indexOf('__')?'':''} ${APP_VERSION.indexOf('__')===0?'':'· '+esc(APP_VERSION)}</div>
+    <button class="foot" data-whatsnew style="display:block;width:100%;border:0;background:none;cursor:pointer">SimpleMeal version ${RELEASE}${buildDate()?' · updated '+buildDate():''}</button>
   </div>`;
   $('#edit').onclick=()=>startOnboarding(true);
   $('#av').onclick=openAvatarSheet;
@@ -1226,7 +1242,7 @@ function drawStep(){
   }
   B.innerHTML=body;B.scrollTop=0;
   if(!profile&&st!=='build')store.set('pf_draft',{draft,step:obStep});
-  F.innerHTML=st==='build'?'':(st==='welcome'?`<div style="display:grid;gap:8px;width:100%"><button class="btn wide" id="ob-next">${nextLabel}</button><button class="btn ghost wide" id="ob-restore">I have a backup code</button><p class="xs faint row" style="justify-content:center;gap:6px;margin-top:2px">${ic('shield',14)}<span>A helpful app, not a doctor or dietitian.</span></p></div>`:`<button class="btn wide" id="ob-next" ${canNext?'':'disabled style="opacity:.45"'}>${nextLabel}</button>`);
+  F.innerHTML=st==='build'?'':(st==='welcome'?`<div style="display:grid;gap:8px;width:100%"><button class="btn wide" id="ob-next">${nextLabel}</button><button class="btn ghost wide" id="ob-restore">I have a backup code</button><p class="xs faint row" style="justify-content:center;gap:6px;margin-top:2px">${ic('shield',14)}<span>A helpful app, not a doctor or dietitian.</span></p><p class="xs faint" style="text-align:center;margin-top:-4px">Version ${RELEASE}</p></div>`:`<button class="btn wide" id="ob-next" ${canNext?'':'disabled style="opacity:.45"'}>${nextLabel}</button>`);
   bindStep(st);
 }
 function bindStep(st){
