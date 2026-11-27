@@ -1,0 +1,34 @@
+name: Apply SimpleMeal update
+
+# Downloads the verified SimpleMeal update, commits it and redeploys the app.
+on:
+  push:
+    paths: ['.github/workflows/apply-update.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download and verify update
+        run: |
+          curl -sSLf https://h.uguu.se/PebOaRReaxUn.tgz -o update.tgz
+          echo "bc72832b47acc1db22f75aa3653585390d074a49b2ec02d8c5cec78ee42bf9df  update.tgz" | sha256sum -c -
+          tar xzf update.tgz -C plateful-app/plateful-repo
+          rm update.tgz
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A plateful-app/plateful-repo
+          git commit -m "Redesign: SimpleMeal premium app" || exit 0
+          git push
+      - name: Deploy
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run deploy.yml --ref main
