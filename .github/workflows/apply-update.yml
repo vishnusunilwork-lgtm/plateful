@@ -1,0 +1,33 @@
+name: Apply SimpleMeal update
+
+on:
+  push:
+    paths: ['.github/workflows/apply-update.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download and verify update
+        run: |
+          curl -sSLf https://h.uguu.se/YBgqGEitUiGN.tgz -o update.tgz
+          echo "af7ed1b4d7a8ffa8af9246871c919d8c2559644a763fdd0e2ac4b1f0a64dec17  update.tgz" | sha256sum -c -
+          tar xzf update.tgz -C plateful-app/plateful-repo
+          rm update.tgz
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A plateful-app/plateful-repo
+          git commit -m "v1.6 Built-in food scanner and animated DNA" || exit 0
+          git push
+      - name: Deploy
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run deploy.yml --ref main
