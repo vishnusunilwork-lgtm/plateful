@@ -359,8 +359,9 @@ body.nonum .num{display:none!important}
 (function(){
 "use strict";
 const APP_VERSION='__APP_VERSION__';
-const RELEASE='1.8.3';
+const RELEASE='2.0';
 const CHANGELOG=[
+  ['2.0','Simpler app: clear Today screen, local food plans for any Indian region, Feel good habits.'],
   ['1.8.3','Edit any food’s name and values in your log.'],
   ['1.8.2','Rescan button on photo results.'],
   ['1.8.1','Sharper photo scanning, clearer suggestions, scanner status in Me.'],
@@ -443,6 +444,29 @@ const RECIPES=[
  ['Steamed edamame','s','vegan','soy',121,12,9,5,5,'Edamame (shelled)|100|g'],
  ['Cheese & almonds','s','veg','dairy,nuts',207,10,3,18,2,'Cheddar|30|g;Almonds|15|g'],
  ['Fruit & pumpkin seeds','s','vegan','',147,5,23,5,4,'Papaya or orange|200|g;Pumpkin seeds|10|g']
+ ,['Puttu with kadala curry','b,m','vegan','',450,15,72,11,12,'Puttu (rice flour)|150|g;Kadala curry (black chickpeas)|150|g;Grated coconut|15|g']
+ ,['Appam with vegetable stew','b,m','vegan','',420,9,62,15,6,'Appam|2|pc;Vegetable stew|200|g']
+ ,['Dosa with sambar & chutney','b','vegan','',380,11,58,11,6,'Plain dosa|2|pc;Sambar|150|g;Coconut chutney|30|g']
+ ,['Vegetable rava upma','b','vegan','gluten',330,8,50,10,4,'Rava (semolina)|60|g;Mixed vegetables|80|g;Oil|7|ml']
+ ,['Kerala fish curry & red rice','m','pesc','seafood',520,32,62,15,4,'Fish|120|g;Coconut curry gravy|150|g;Red rice (cooked)|160|g']
+ ,['Sambar rice with cabbage thoran','m','vegan','',480,14,82,10,11,'Rice (cooked)|150|g;Sambar|200|g;Cabbage thoran|100|g']
+ ,['Curd rice with cucumber','m','veg','dairy',380,11,62,9,2,'Rice (cooked)|150|g;Curd|150|g;Cucumber|50|g']
+ ,['Ragi mudde with sambar','m','vegan','',400,12,70,7,10,'Ragi ball|150|g;Sambar|200|g']
+ ,['Avial with rice','m','veg','dairy',470,10,75,14,8,'Avial (mixed veg, coconut, curd)|200|g;Rice (cooked)|150|g']
+ ,['Besan chilla with curd','b','veg','dairy',340,16,36,14,6,'Besan (gram flour)|60|g;Onion & tomato|60|g;Oil|5|ml;Curd|100|g']
+ ,['Vegetable daliya','b','vegan','gluten',300,10,52,6,9,'Broken wheat (daliya)|60|g;Mixed vegetables|100|g;Oil|5|ml']
+ ,['Palak paneer with roti','m','veg','dairy,gluten',520,25,45,26,8,'Palak paneer|200|g;Whole-wheat roti|2|pc']
+ ,['Mixed veg, dal & roti thali','m','vegan','gluten',500,20,72,13,14,'Mixed veg sabzi|150|g;Dal (cooked)|200|g;Whole-wheat roti|2|pc']
+ ,['Bengali fish curry & rice','m','pesc','seafood',480,30,58,13,3,'Fish (rohu or similar)|120|g;Light fish curry|150|g;Rice (cooked)|150|g']
+ ,['Moong dal, rice & mixed veg','m','vegan','',520,20,88,9,12,'Moong dal (cooked)|200|g;Rice (cooked)|150|g;Mixed veg (chorchori)|120|g']
+ ,['Chira with curd & banana','b','veg','dairy',360,10,70,4,3,'Chira (flattened rice)|50|g;Curd|150|g;Banana|80|g']
+ ,['Litti chokha','m','vegan','gluten',480,15,70,15,12,'Litti (sattu-stuffed)|2|pc;Chokha (roasted aubergine, tomato)|150|g']
+ ,['Ghugni (dried pea curry)','b,s','vegan','',260,13,40,5,11,'Dried yellow peas (cooked)|150|g;Onion-tomato masala|50|g']
+ ,['Thepla with curd','b','veg','dairy,gluten',380,13,50,14,7,'Methi thepla|2|pc;Curd|100|g']
+ ,['Khaman dhokla with green chutney','b,s','vegan','',260,11,38,7,3,'Khaman dhokla|150|g;Green chutney|30|g']
+ ,['Varan bhaat with vegetables','m','vegan','',480,16,82,9,9,'Varan (toor dal)|200|g;Rice (cooked)|150|g;Vegetable bhaji|100|g']
+ ,['Bajra bhakri with pithla','m','vegan','',460,18,66,14,12,'Bajra bhakri|2|pc;Pithla (gram flour curry)|150|g']
+ ,['Matki usal with roti','m','vegan','gluten',470,20,70,11,14,'Matki (moth bean) usal|200|g;Whole-wheat roti|2|pc']
 ].map(a=>({n:a[0],slots:a[1].split(','),diet:a[2],al:a[3]?a[3].split(','):[],kcal:a[4],p:a[5],c:a[6],f:a[7],fib:a[8],
   ing:a[9].split(';').map(s=>{const x=s.split('|');return{n:x[0],q:+x[1],u:x[2]}})}));
 
@@ -472,6 +496,15 @@ const FOODS=[
  ['Beer','330 ml',150,1,13,0,0,'vegan','gluten',1,0,0,14],['Wine','150 ml glass',125,0,4,0,0,'veg','',1,1,0,6],
  ['Whey protein','1 scoop (30 g)',120,24,3,2,0,'veg','dairy',0,2,1,50],['Pea protein','1 scoop (30 g)',115,24,1,2,1,'vegan','',0,0,0,250]
 ].map(a=>({n:a[0],srv:a[1],kcal:a[2],p:a[3],c:a[4],f:a[5],fib:a[6],diet:a[7],al:a[8]?a[8].split(','):[],processed:!!a[9],sugar:a[10],sat:a[11],na:a[12],alcohol:/Beer|Wine/.test(a[0])}));
+const REG_OF={S:['Idli with sambar','Puttu with kadala curry','Appam with vegetable stew','Dosa with sambar & chutney','Vegetable rava upma','Kerala fish curry & red rice','Sambar rice with cabbage thoran','Curd rice with cucumber','Ragi mudde with sambar','Avial with rice','Coconut chia pudding'],
+  N:['Moong dal chilla with paneer','Dal tadka, brown rice & salad','Paneer tikka with roti','Chickpea spinach curry & rice','Rajma chawal','Besan chilla with curd','Vegetable daliya','Palak paneer with roti','Mixed veg, dal & roti thali'],
+  E:['Bengali fish curry & rice','Moong dal, rice & mixed veg','Chira with curd & banana','Litti chokha','Ghugni (dried pea curry)','Dal tadka, brown rice & salad'],
+  W:['Vegetable poha with curd','Thepla with curd','Khaman dhokla with green chutney','Varan bhaat with vegetables','Bajra bhakri with pithla','Matki usal with roti'],
+  I:['Home-style chicken curry & rice','Egg curry with roti','Roasted chana','Greek yogurt & honey','Fruit & pumpkin seeds','Boiled eggs & cucumber','Handful of mixed nuts']};
+RECIPES.forEach(r=>{r.reg=[];for(const k in REG_OF)if(REG_OF[k].includes(r.n))r.reg.push(k);if(!r.reg.length)r.reg=['G']});
+const REGIONS=[['auto','Where I am now','Uses your location'],['S','South Indian','Kerala, Tamil Nadu, Karnataka, Andhra, Telangana'],['N','North Indian','Punjab, Delhi, UP, Haryana, Himachal'],['E','East Indian','Bengal, Odisha, Bihar, Assam'],['W','West Indian','Maharashtra, Gujarat, Rajasthan, Goa'],['G','International','Global everyday meals'],['all','Mix of everything','No regional preference']];
+function regionNow(){const pref=(profile&&profile.region)||'auto';if(pref!=='auto')return pref;const loc=store.get('pf_loc',null);if(!loc)return'all';const m={'IN-S':'S','IN-N':'N','IN-E':'E','IN-W':'W'};return m[loc.rk]||'G'}
+function regionLabel(){const r=regionNow(),loc=store.get('pf_loc',null);const base=(REGIONS.find(x=>x[0]===r)||REGIONS[6])[1];return (profile.region||'auto')==='auto'&&loc&&loc.state?`${loc.state} · ${base}`:base}
 const DB=FOODS.concat(RECIPES.map(r=>({n:r.n,srv:'1 serving',kcal:r.kcal,p:r.p,c:r.c,f:r.f,fib:r.fib,diet:r.diet,al:r.al,ing:r.ing,home:true})));
 
 /* ---------- State ---------- */
@@ -617,6 +650,7 @@ function buildDay(p,c,dk){
     const base=RECIPES.filter(r=>DIET_OK[p.pattern].includes(r.diet)&&!r.al.some(x=>p.excl.includes(x))&&!used.has(r.n)&&!DISLIKES.includes(r.n));
     let cands=base.filter(r=>r.slots.includes(sl.key)&&styleOk(r,p.style));
     if(!cands.length){cands=base.filter(r=>r.slots.includes(sl.key));if(cands.length)relaxed=true}
+    {const rg=typeof regionNow==='function'?regionNow():'all';if(rg!=='all'){let rc=cands.filter(r=>r.reg&&r.reg.includes(rg));if(!rc.length&&rg!=='G')rc=cands.filter(r=>r.reg&&r.reg.includes('I'));if(rc.length)cands=rc}}
     if(!cands.length){cands=base.filter(r=>styleOk(r,p.style));if(cands.length)relaxed=true}
     if(!cands.length)return{slot:sl,r:null};
     const scored=cands.map(r=>{
@@ -923,33 +957,31 @@ function renderToday(){
   const left=c.target-t.kcal;
   const cupsGoal=8, cupL=c.water/1000/8, cups=water[day]||0;
   const now=new Date(),mins=now.getHours()*60+now.getMinutes();
-  const next=c.sched.find(s=>((s.time%1440)+1440)%1440>=mins-20)||c.sched[0];
-  const nextTime=toHM(next.time);
-  const freq=freqFoods(6);
-  const tips=TIPS[new Date().getDate()%TIPS.length];
+  const {plan}=dayPlan(day);
+  const nextI=Math.max(0,plan.findIndex(d=>((d.slot.time%1440)+1440)%1440>=mins-30));const nx=plan[nextI]||plan[0];
+  const habits=store.get('pf_habits',{}),hd=habits[day]||{},waterOk=cups>=cupsGoal;
+  const H=[['water','drop','Drink your water',waterOk,GR.water,true],['veg','leaf','5 fruit & veg portions',!!hd.veg,GR.mint],['move','spark','Move 30 minutes',!!hd.move,GR.sun],['sleep','moon','Sleep 7+ hours',!!hd.sleep,GR.dusk]];
+  const done=H.filter(h=>h[3]).length;
   const installCard=(!standalone&&!store.get('pf_install_dismiss',0)&&hosted)?`<div class="glass card tight row" id="inst"><span class="tile" style="background:${GR.main}">${ic('phone',22)}</span><div class="grow"><b>Install SimpleMeal</b><div class="sm muted">One tap from your home screen</div></div><button class="btn small" id="inst-go">Install</button><button class="icon-btn" id="inst-x" aria-label="Not now" style="width:36px;height:36px">${ic('x',16)}</button></div>`:'';
   el.innerHTML=`
   ${topBar(hello()+(p.name?', '+p.name.split(' ')[0]:''),new Date().toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'}))}
   <div class="stack">
-    ${c.sensitive?`<div class="note danger">${ic('shield',20)}<div class="sm"><b>Follow your doctor first</b>This is a general daily plan for normal routines. Don’t use it to manage pregnancy or a health condition.</div></div>`:''}
+    ${c.sensitive?`<div class="note danger">${ic('shield',20)}<div class="sm"><b>Follow your doctor first</b>General daily plan only.</div></div>`:''}
     ${installCard}
     <div class="glass card">
+      <div class="xs faint" style="font-weight:700;margin-bottom:12px">How much I’ve eaten today</div>
       <div class="hero num">
         <div class="ring">${ringSVG(t.kcal/c.target)}<div class="in"><div class="num-xl">${fmt(Math.abs(left))}</div><div class="sm muted" style="font-weight:700">${left>=0?'kcal left':'kcal over'}</div></div></div>
-        <div>
-          ${macroRow('pro',GR.pro,'Protein',t.p,c.pro)}
-          ${macroRow('carb',GR.carb,'Carbs',t.c,c.carb)}
-          ${macroRow('fat',GR.fat,'Fat',t.f,c.fat)}
-        </div>
+        <div>${macroRow('pro',GR.pro,'Protein',t.p,c.pro)}${macroRow('carb',GR.carb,'Carbs',t.c,c.carb)}${macroRow('fat',GR.fat,'Fat',t.f,c.fat)}</div>
       </div>
       <div class="nonum-only ${c.ed?'':'hide'} row" style="gap:14px"><span class="tile" style="background:${GR.main}">${ic('leaf')}</span><div><b>Eat regularly today</b><div class="sm muted">Balanced plates, no counting.</div></div></div>
+      <button class="btn wide" id="t-add" style="margin-top:16px">${ic('plus',20,2.4)}Add what I ate</button>
     </div>
 
-    <button class="glass card tight row" style="width:100%;text-align:left;border:1px solid var(--stroke)" data-go="meals">
-      <span class="tile" style="background:${(SLOT_STYLE[next.name]||SLOT_STYLE.Snack)[1]}">${ic((SLOT_STYLE[next.name]||SLOT_STYLE.Snack)[0])}</span>
-      <div class="grow"><div class="sm muted">Next · ${nextTime}</div><div style="font-weight:700">${next.name}<span class="num muted" style="font-weight:600"> · ${fmt(r10(next.kcal))} kcal</span></div></div>
-      <span class="faint">${ic('right',20)}</span>
-    </button>
+    ${nx&&nx.r?`<button class="glass card row" style="width:100%;text-align:left;border:1px solid var(--stroke);gap:14px" data-go="meals">
+      <span class="tile" style="background:${(SLOT_STYLE[nx.slot.name]||SLOT_STYLE.Snack)[1]}">${ic((SLOT_STYLE[nx.slot.name]||SLOT_STYLE.Snack)[0])}</span>
+      <div class="grow"><div class="xs faint" style="font-weight:700">What to eat next · ${nx.slot.name} · ${toHM(nx.slot.time)}</div><div style="font:600 1.05rem/1.25 Sora,sans-serif;margin-top:2px">${esc(nx.r.n)}</div><div class="xs muted num" style="margin-top:2px">${fmt(nx.r.kcal*nx.m)} kcal · ${esc(regionLabel())}</div></div>
+      <span class="faint">${ic('right',20)}</span></button>`:''}
 
     <div class="glass card">
       <div class="row between"><div class="row"><span class="tile sm" style="background:${GR.water}">${ic('drop',18,2.2)}</span><h3>Water</h3></div><span class="muted sm" style="font-weight:700">${(cups*cupL).toFixed(1)} / ${(c.water/1000).toFixed(1)} L</span></div>
@@ -957,19 +989,16 @@ function renderToday(){
     </div>
 
     <div class="glass card">
-      <div class="row between" style="margin-bottom:12px"><h3>Quick add</h3><button class="link" data-go="log">Food log</button></div>
-      ${freq.length?`<div class="chips">${freq.map(n=>`<button class="chip" data-qa="${esc(n)}">${ic('plus',16,2.2)}${esc(n.length>26?n.slice(0,24)+'…':n)}</button>`).join('')}</div>`:`<button class="btn soft wide" id="first-log">${ic('search',20)}Log your first food</button>`}
+      <div class="row between" style="margin-bottom:8px"><div class="row"><span class="tile sm" style="background:${GR.rose}">${ic('heart',18,2.2)}</span><h3>Feel good today</h3></div><span class="grade ${done>=3?'good':'ok'}">${done} of 4</span></div>
+      <div class="list">${H.map(h=>`<button class="li" ${h[5]?'disabled':''} data-hab="${h[0]}" style="width:100%;border:0;background:none;text-align:left;padding:11px 0;${h[5]?'cursor:default':''}"><span class="tile sm" style="background:${h[3]?h[4]:'var(--hair)'};color:${h[3]?'#fff':'var(--faint)'};width:32px;height:32px;border-radius:10px">${ic(h[3]?'check':h[1],16,2.4)}</span><span class="grow t" style="font-weight:600;${h[3]?'':'color:var(--muted)'}">${h[2]}${h[5]?`<span class="xs faint"> · fills from your water</span>`:''}</span></button>`).join('')}</div>
+      <p class="xs muted" style="margin-top:8px">${done===4?'Brilliant day. Your body thanks you.':done>=2?'Nice going. Small habits add up to a happy gut and good energy.':'Pick one small win today.'}</p>
     </div>
-
-    ${localCard()}
-    <div class="glass card tight row" style="gap:14px"><span class="tile" style="background:${GR.dusk}">${ic('spark')}</span><div class="grow"><div class="xs faint" style="font-weight:700">Tip of the day</div><div style="font-weight:600">${esc(tips)}</div></div></div>
   </div>`;
   el.querySelectorAll('[data-cup]').forEach(b=>b.onclick=()=>{const i=+b.dataset.cup;water[day]=(cups===i+1)?i:i+1;store.set('pf_water',water);buzz(8);renderToday()});
-  el.querySelectorAll('[data-qa]').forEach(b=>b.onclick=()=>{const f=findFood(b.dataset.qa);if(f){addEntry(day,f);toast('Added '+f.n);renderToday()}});
-  const fl=$('#first-log');if(fl)fl.onclick=()=>openAddSheet(day);
+  el.querySelectorAll('[data-hab]').forEach(b=>b.onclick=()=>{const k=b.dataset.hab;if(k==='water')return;habits[day]=Object.assign({},hd,{[k]:!hd[k]});store.set('pf_habits',habits);buzz(8);show('today')});
+  $('#t-add').onclick=()=>openAddSheet(day);
   const ig=$('#inst-go');if(ig)ig.onclick=installApp;
-  const lg=$('#loc-go');if(lg)lg.onclick=locate;
-  const ix=$('#inst-x');if(ix)ix.onclick=()=>{store.set('pf_install_dismiss',Date.now());renderToday()};
+  const ix=$('#inst-x');if(ix)ix.onclick=()=>{store.set('pf_install_dismiss',Date.now());show('today')};
   bindGo(el);
 }
 function bindGo(el){el.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{buzz();go(b.dataset.go)})}
@@ -995,14 +1024,15 @@ function renderMeals(){
   const logged=(logs[day]||[]).map(e=>e.n);
   const t={kcal:0,p:0};plan.forEach(d=>{if(d.r){t.kcal+=d.r.kcal*d.m;t.p+=d.r.p*d.m}});
   el.innerHTML=`
-  ${topBar('Today’s plan','Meals',`<button class="icon-btn" id="shuffle" aria-label="New ideas">${ic('swap',20)}</button>`)}
+  ${topBar('What should I eat','Meals',`<button class="icon-btn" id="shuffle" aria-label="New ideas">${ic('swap',20)}</button>`)}
   <div class="stack">
+    <button class="glass card tight row" id="region" style="width:100%;text-align:left;border:1px solid var(--stroke)"><span class="tile sm" style="background:${GR.water}">${ic('globe',18,2.2)}</span><div class="grow"><div class="xs faint" style="font-weight:700">Food plan for</div><b>${esc(regionLabel())}</b></div><span class="link sm">Change</span></button>
     <div class="glass card tight row num" style="justify-content:space-around;text-align:center">
       <div><div class="num-l">${fmt(t.kcal)}</div><div class="xs muted" style="font-weight:700">of ${fmt(c.target)} kcal</div></div>
       <div style="width:1px;height:34px;background:var(--hair)"></div>
       <div><div class="num-l">${r0(t.p)} g</div><div class="xs muted" style="font-weight:700">of ${c.pro} g protein</div></div>
     </div>
-    <details class="glass card" style="padding:14px 18px"><summary class="row" style="list-style:none;cursor:pointer;gap:12px"><span class="tile sm" style="background:${GR.mint}">${ic('leaf',18,2.2)}</span><div class="grow"><b>Suggested, not strict</b><div class="xs muted">How much to eat, and when to stop</div></div><span class="faint">${ic('right',18)}</span></summary>
+    <details class="glass card" style="padding:14px 18px"><summary class="row" style="list-style:none;cursor:pointer;gap:12px"><span class="tile sm" style="background:${GR.mint}">${ic('leaf',18,2.2)}</span><div class="grow"><b>Suggestions, not rules</b><div class="xs muted">Eat until comfortably full</div></div><span class="faint">${ic('right',18)}</span></summary>
       <div class="sm" style="margin-top:12px">These meals are recommendations. Following them most days helps you reach your goal, but swaps and off days are completely fine.</div>
       <div class="hand" style="margin:14px 0"><div><b>1</b>palm protein</div><div><b>1</b>fist carbs</div><div><b>2</b>fists veg</div><div><b>1</b>thumb fat</div></div>
       <div class="sm muted">Still hungry after a meal? It’s fine to eat a little more, ideally vegetables or protein. Feel comfortably satisfied before your plate is empty? It’s also fine to stop. Listen to your body.</div></details>
@@ -1012,8 +1042,8 @@ function renderMeals(){
       return `<article class="glass meal">
         <div class="row"><span class="tile" style="background:${st[1]}">${ic(st[0])}</span>
           <div class="grow"><div class="sm muted" style="font-weight:700">${d.slot.name} · ${toHM(d.slot.time)}</div><button class="name" data-info="${i}" style="all:unset;cursor:pointer;font:600 1.08rem/1.25 Sora,sans-serif;letter-spacing:-.01em">${esc(d.r.n)}</button></div></div>
-        <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap">${gradeChip(Object.assign({home:true},d.r))}<span class="xs muted" style="font-weight:700">${(()=>{const h=handOf({p:d.r.p*d.m,c:d.r.c*d.m,f:d.r.f*d.m});return`≈ ${h.palm} palm protein · ${h.fist} fist carbs · ${h.thumb} thumb fat`})()}</span></div>
-        <div class="pills num"><span class="pill">${fmt(d.r.kcal*d.m)} kcal</span><span class="pill" style="color:var(--pro)">${r0(d.r.p*d.m)} g protein</span><span class="pill" style="color:var(--carb)">${r0(d.r.c*d.m)} g carbs</span><span class="pill" style="color:var(--fat)">${r0(d.r.f*d.m)} g fat</span></div>
+
+        <div class="sm muted num" style="margin-top:8px;font-weight:600">${fmt(d.r.kcal*d.m)} kcal · ${r0(d.r.p*d.m)} g protein · <button class="link sm" data-info="${i}" style="padding:0">Details</button></div>
         <details class="ing-wrap"><summary class="link sm" style="list-style:none;margin-top:8px">Ingredients</summary><ul class="ing">${d.r.ing.map(x=>`<li><span>${esc(x.n)}</span><b>${scaleIng(x,d.m)}</b></li>`).join('')}</ul></details>
         <div class="row" style="margin-top:12px">
           <button class="btn small ${isLogged?'soft':''} grow" data-eat="${i}" ${isLogged?'disabled':''}>${ic('check',18,2.4)}${isLogged?'Logged':'I ate this'}</button>
@@ -1023,6 +1053,7 @@ function renderMeals(){
       </article>`}).join('')}
     ${t.p<c.pro*.9?`<div class="note num">${ic('pro',20)}<div><b>Add ${r5(c.pro-t.p)} g protein</b><span class="sm">${esc(topUp(profile).replace('Easy add-ons: ',''))}</span></div></div>`:''}
   </div>`;
+  $('#region').onclick=openRegionSheet;
   $('#shuffle').onclick=()=>{seed=(seed+1)%100000;store.set('pf_seed',seed);delete swaps[day];store.set('pf_swaps',swaps);buzz();renderMeals()};
   el.querySelectorAll('[data-eat]').forEach(b=>b.onclick=()=>{const d=plan[+b.dataset.eat];addEntry(day,{n:d.r.n,kcal:r0(d.r.kcal*d.m),p:r0(d.r.p*d.m),c:r0(d.r.c*d.m),f:r0(d.r.f*d.m),fib:r0(d.r.fib*d.m)});buzz(15);toast('Logged '+d.r.n);renderMeals()});
   el.querySelectorAll('[data-info]').forEach(b=>b.onclick=()=>{const d=plan[+b.dataset.info];openFoodInfo(Object.assign({home:true,srv:'Your portion'},d.r,{kcal:d.r.kcal*d.m,p:d.r.p*d.m,c:d.r.c*d.m,f:d.r.f*d.m}))});
@@ -1248,6 +1279,15 @@ function openAddSheet(day){
   });
 }
 function rerender(){show(current)}
+function openRegionSheet(){
+  const cur=profile.region||'auto',loc=store.get('pf_loc',null);
+  openSheet(`<h2>Food plan for</h2><p class="muted sm" style="margin:6px 0 14px">Travelling? Get meals from the local food of that place.</p>
+    <div class="opts">${REGIONS.map(r=>`<button class="opt ${cur===r[0]?'on':''}" data-rg="${r[0]}" style="min-height:64px"><span class="tile sm" style="background:${r[0]==='auto'?GR.water:GR.main}">${ic(r[0]==='auto'?'globe':'meals',18,2.2)}</span><div class="grow"><div class="t">${r[1]}${r[0]==='auto'&&loc&&loc.state?' · '+esc(loc.state):''}</div><div class="d">${r[2]}</div></div></button>`).join('')}</div>
+    ${loc?`<div class="note" style="margin-top:14px">${ic('sun',18)}<div class="sm">${esc(loc.tips[0])}</div></div>`:''}`,()=>{
+    $$('#sheet [data-rg]').forEach(b=>b.onclick=()=>{profile.region=b.dataset.rg;store.set('pf_profile',profile);const d=dkey(new Date());delete swaps[d];store.set('pf_swaps',swaps);closeSheet();
+      if(b.dataset.rg==='auto')locate();toast('Meals updated for '+regionLabel());show(current)});
+  });
+}
 function editEntry(day,i){
   const e=logs[day][i];if(!e)return;const old=e.n;
   openSheet(`<div class="row between" style="margin-bottom:12px"><h2>Edit food</h2><button class="icon-btn" id="ex" aria-label="Close">${ic('x',18)}</button></div>
@@ -1538,8 +1578,8 @@ function renderMe(){
     <div class="glass card row" style="gap:16px"><button class="av-big" id="av" aria-label="Change profile photo"><span data-av style="width:100%;height:100%;border-radius:24px;display:grid;place-items:center;overflow:hidden">${avatarURL?`<img src="${avatarURL}" alt="">`:esc((p.name||'S').trim()[0].toUpperCase())}</span><span class="av-cam">${ic('camera',15,2.2)}</span></button>
       <div class="grow"><h2>${esc(p.name||'You')}</h2><div class="sm muted">${p.email?esc(p.email):'No email added'}</div><div class="sm muted num">${fmt(c.target)} kcal · ${c.pro} g protein</div></div></div>
 
-    <div class="glass card">
-      <div class="row" style="margin-bottom:6px"><span class="tile sm" style="background:${GR.main}">${ic('dna',18,2.2)}</span><h3 class="grow">Your Food DNA</h3><span class="xs faint" style="font-weight:700">Learns as you log</span></div>
+    <details class="glass card" id="dna-fold">
+      <summary class="row" style="list-style:none;cursor:pointer;margin-bottom:6px"><span class="tile sm" style="background:${GR.main}">${ic('dna',18,2.2)}</span><h3 class="grow">Your Food DNA</h3><span class="faint">${ic('right',18)}</span></summary>
       <div class="dna-legend">${['Activity','Target','Calories','Goal'].map((n,i)=>`<span><i style="background:${DNA_COL[i]}"></i>${DNA_L[i]} · ${n}</span>`).join('')}</div>
       <div class="dna-wrap"><canvas class="dna-canvas" id="dna" role="img" aria-label="Animated DNA helix built from your nutrition profile"></canvas></div>
       <div class="opts two" style="margin-top:6px">${d.traits.map(t=>`<div class="row" style="gap:10px;padding:10px;border-radius:18px;background:var(--hair)"><span class="tile sm" style="background:${t[3]};width:32px;height:32px;border-radius:10px">${ic(t[0],16,2.2)}</span><div style="min-width:0"><div class="xs faint" style="font-weight:700">${t[1]}</div><div class="sm" style="font-weight:700;line-height:1.25">${esc(t[2])}</div></div></div>`).join('')}</div>
@@ -1547,7 +1587,7 @@ function renderMe(){
       <div class="dna-code" style="margin-top:12px">${esc(d.code)}</div>
       <div class="row" style="margin-top:12px"><button class="btn small grow" id="dcopy">${ic('copy',18)}Back up</button><button class="btn small soft grow" id="drest">${ic('download',18)}Restore</button></div>
       <div class="xs faint" id="dsize" style="text-align:center;margin-top:8px"></div>
-    </div>
+    </details>
 
     <div class="glass card" style="padding:4px 20px">
       <details class="fold"><summary><span class="tile sm" style="background:${GR.sun}">${ic('flame',18,2.2)}</span><b>Your numbers</b><span class="chev">${ic('right',18)}</span></summary>
@@ -1577,7 +1617,7 @@ function renderMe(){
     <div class="note">${ic('shield',20)}<div class="sm"><b>SimpleMeal is an app, not a doctor or dietitian.</b>It gives general guidance only. For medical advice, talk to a qualified professional. Your food log stays on this phone.</div></div>
     <button class="foot" data-whatsnew style="display:block;width:100%;border:0;background:none;cursor:pointer">SimpleMeal version ${RELEASE}${buildDate()?' · updated '+buildDate():''}</button>
   </div>`;
-  mountHelix($('#dna'),d.code);
+  $('#dna-fold').addEventListener('toggle',e=>{if(e.target.open)mountHelix($('#dna'),d.code);else if(dnaAnim){dnaAnim.stop();dnaAnim=null}});
   $('#edit').onclick=()=>startOnboarding(true);
   $('#av').onclick=openAvatarSheet;
   $('#dcopy').onclick=async()=>{const {code,raw}=await packAll();copyText(code,'Backup DNA code copied');$('#dsize').textContent=`${(raw/1024).toFixed(1)} KB of data packed into a ${(code.length/1024).toFixed(1)} KB code. Keep it somewhere safe.`};
