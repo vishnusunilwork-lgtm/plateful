@@ -1,0 +1,33 @@
+name: Apply SimpleMeal update
+
+on:
+  push:
+    paths: ['.github/workflows/apply-update.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download and verify update
+        run: |
+          curl -sSLf https://n.uguu.se/JKrUEaBMEqMK.tgz -o update.tgz
+          echo "e58c94f06e0d3049ea829cc58314eaa97dc88d1ae096ea3ee98e3ee66805b7f7  update.tgz" | sha256sum -c -
+          tar xzf update.tgz -C plateful-app/plateful-repo
+          rm update.tgz
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A plateful-app/plateful-repo
+          git commit -m "v2.0 Simpler app with local food plans" || exit 0
+          git push
+      - name: Deploy
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run deploy.yml --ref main
